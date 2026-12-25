@@ -325,14 +325,44 @@ function reply(q){
     return data.reminders.length ? data.reminders.map(x=>x.date+' को '+x.text).join('; ') : 'कोई रिमाइंडर सेव नहीं है।';
   return 'मैं अभी बेसिक कमांड समझता हूँ। EMI, कमाई, खर्च या रिमाइंडर पूछें। पूर्ण AI बातचीत के लिए अलग AI सेवा जोड़नी होगी।';
 }
-function send(){
-  const q=$('prompt').value.trim(); if(!q) return;
-  $('prompt').value='';
-  const a=reply(q);
-  $('chat').insertAdjacentHTML('beforeend',
-    `<div class="msg you">${esc(q)}</div><div class="msg spell">${esc(a)}</div>`);
+// AI endpoint is hosted separately so the provider secret never enters browser code.
+const AI_ENDPOINT = 'https://YOUR-WORKER-NAME.YOUR-SUBDOMAIN.workers.dev/chat';
+const chatHistory = [];
+let aiBusy = false;
+function addChat(role, text){
+  $('chat').insertAdjacentHTML('beforeend', `<div class="msg ${role}">${esc(text)}</div>`);
   $('chat').scrollTop=$('chat').scrollHeight;
-  speak(a);
+}
+async function send(){
+  const q=$('prompt').value.trim(); if(!q || aiBusy) return;
+  $('prompt').value='';
+  addChat('you',q);
+  const localAnswer=reply(q);
+  if(!AI_ENDPOINT.startsWith('https://') || AI_ENDPOINT.includes('YOUR-WORKER-NAME')){
+    addChat('spell',localAnswer+'\\n\\nAI चैट चालू करने के लिए सुरक्षित सर्वर का URL सेट करना बाकी है।');
+    speak(localAnswer); return;
+  }
+  aiBusy=true; $('send').disabled=true; $('send').textContent='सोच रहा हूँ…';
+  const wait=document.createElement('div'); wait.className='msg spell'; wait.textContent='SPELL जवाब तैयार कर रहा है…'; wait.id='aiWait'; $('chat').appendChild(wait);
+  try{
+    if(!auth.currentUser) throw new Error('पहले लॉगिन करें।');
+    const token=await auth.currentUser.getIdToken();
+    const context={
+      question:q,
+      history:chatHistory.slice(-10),
+      appData:{loans:data.loans,entries:data.entries.slice(-30),reminders:data.reminders,customers:data.customers.slice(-20),bills:data.bills.slice(-20)}
+    };
+    const res=await fetch(AI_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(context)});
+    const body=await res.json();
+    if(!res.ok) throw new Error(body.error||'AI सेवा से जवाब नहीं मिला।');
+    const answer=String(body.answer||'जवाब खाली मिला।');
+    $('aiWait')?.remove(); addChat('spell',answer); speak(answer);
+    chatHistory.push({role:'user',content:q},{role:'assistant',content:answer});
+  }catch(e){
+    $('aiWait')?.remove(); addChat('spell','AI कनेक्शन में समस्या: '+e.message+'\\nबेसिक कमांड: '+localAnswer);
+  }finally{
+    aiBusy=false; $('send').disabled=false; $('send').textContent='भेजें';
+  }
 }
 $('send').onclick=send;
 $('prompt').addEventListener('keydown',e=>{if(e.key==='Enter')send();});
