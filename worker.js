@@ -16,6 +16,9 @@ function json(data, status=200) {
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
+    if (new URL(request.url).pathname === "/health" && request.method === "GET") {
+      return new Response(JSON.stringify({ok:true, service:"SPELL AI Worker", status:"ready"}), {status:200, headers:{"Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store"}});
+    }
     if (request.method === "OPTIONS") {
       if (origin !== ALLOWED_ORIGIN) return new Response(null, {status: 403});
       return new Response(null, {status: 204, headers: {
