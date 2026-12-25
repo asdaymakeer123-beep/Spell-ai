@@ -91,6 +91,24 @@ small,.muted{color:#94a3b8;font-size:13px}.status{font-size:13px;color:#93c5fd;m
 <div id="reminders" style="margin-top:10px"></div>
 </section>
 
+
+<section class="card" id="customerCard">
+<h2>👥 ग्राहक रिकॉर्ड</h2>
+<label>ग्राहक का नाम</label><input id="customerName" placeholder="ग्राहक का नाम">
+<label>मोबाइल नंबर</label><input id="customerPhone" type="tel" placeholder="मोबाइल नंबर">
+<label>पता / विवरण</label><input id="customerAddress" placeholder="पता">
+<button class="primary" id="addCustomer" style="width:100%">ग्राहक सेव करें</button>
+<div id="customers" style="margin-top:10px"></div>
+</section>
+<section class="card" id="billingCard">
+<h2>🧾 बिल / रसीद</h2>
+<label>ग्राहक का नाम</label><input id="billCustomer" placeholder="ग्राहक का नाम">
+<label>सेवा / सामान</label><input id="billDescription" placeholder="जैसे PAN आवेदन">
+<label>रकम (₹)</label><input id="billAmount" type="number" min="0" placeholder="500">
+<button class="primary" id="createBill" style="width:100%">बिल सेव करें</button>
+<div id="bills" style="margin-top:10px"></div>
+</section>
+
 <section class="card wide hidden" id="syncCard">
 <h2>☁️ Cloud Sync और बैकअप</h2>
 <p class="muted" id="syncInfo">लॉगिन के बाद आपका डेटा आपके अकाउंट से सिंक होगा।</p>
@@ -143,24 +161,27 @@ let lastLocalChangeAt = 0;
 let cloudReady = false;
 let saveQueue = Promise.resolve();
 
-function emptyData(){ return {entries:[], loans:[], reminders:[]}; }
-function validData(value){
-  return value &&
-    Array.isArray(value.entries) &&
-    Array.isArray(value.loans) &&
-    Array.isArray(value.reminders);
+function emptyData(){ return {entries:[], loans:[], reminders:[], customers:[], bills:[]}; }
+function normalizeData(value){
+  if(!value || !Array.isArray(value.entries) || !Array.isArray(value.loans) || !Array.isArray(value.reminders)) return null;
+  return {
+    entries:value.entries, loans:value.loans, reminders:value.reminders,
+    customers:Array.isArray(value.customers)?value.customers:[],
+    bills:Array.isArray(value.bills)?value.bills:[]
+  };
 }
+function validData(value){ return normalizeData(value) !== null; }
 function readLocal(){
   try {
     const saved = JSON.parse(localStorage.getItem('spell_local') || 'null');
     return validData(saved) ? saved : emptyData();
   } catch { return emptyData(); }
 }
-let data = readLocal();
+let data = normalizeData(readLocal()) || emptyData();
 
 function setStatus(t){ $('authStatus').textContent = t; }
 function showApp(on){
-  ['appCard','businessCard','financeCard','reminderCard','syncCard']
+  ['appCard','businessCard','financeCard','reminderCard','customerCard','billingCard','syncCard']
     .forEach(id => $(id).classList.toggle('hidden', !on));
   $('logout').classList.toggle('hidden', !on);
   $('authCard').classList.toggle('hidden', false);
@@ -181,12 +202,29 @@ function render(){
     `<div class="stat" style="margin:6px 0"><b>${esc(x.name)}</b>${money(x.amount)} × ${Number(x.months)} किस्तें <button data-loan="${i}" style="float:right;padding:4px">हटाएँ</button></div>`
   ).join('') || '<span class="muted">कोई EMI नहीं।</span>';
 
+  $('customers').innerHTML = data.customers.map((x,i) =>
+    `<div class="stat" style="margin:6px 0"><b>${esc(x.name)}</b><div>${esc(x.phone||'')}</div><small>${esc(x.address||'')}</small> <button data-customer="${i}" style="float:right;padding:4px">हटाएँ</button></div>`
+  ).join('') || '<span class="muted">कोई ग्राहक सेव नहीं है।</span>';
+
+  $('bills').innerHTML = data.bills.slice().reverse().map((x,i) =>
+    `<div class="stat" style="margin:6px 0"><b>${esc(x.customer)}</b><div>${esc(x.description)} · ${money(x.amount)}</div><small>${esc(x.date)} · बिल #${esc(x.number)}</small> <button data-print="${esc(x.number)}" style="float:right;padding:4px">प्रिंट</button></div>`
+  ).join('') || '<span class="muted">अभी कोई बिल नहीं।</span>';
+
   $('reminders').innerHTML = data.reminders.map((x,i) =>
     `<div class="stat" style="margin:6px 0">${esc(x.date)} · ${esc(x.text)} <button data-rem="${i}" style="float:right;padding:4px">हटाएँ</button></div>`
   ).join('') || '<span class="muted">कोई रिमाइंडर नहीं।</span>';
 
   document.querySelectorAll('[data-loan]').forEach(b => b.onclick = () => {
     data.loans.splice(Number(b.dataset.loan),1); localSave();
+  });
+  document.querySelectorAll('[data-customer]').forEach(b => b.onclick = () => {
+    data.customers.splice(Number(b.dataset.customer),1); localSave();
+  });
+  document.querySelectorAll('[data-print]').forEach(b => b.onclick = () => {
+    const bill=data.bills.find(x=>String(x.number)===b.dataset.print); if(!bill) return;
+    const w=window.open('','_blank'); if(!w) return alert('प्रिंट पॉपअप की अनुमति दें।');
+    w.document.write('<html lang="hi"><meta charset="utf-8"><title>बिल</title><body style="font-family:Arial;padding:24px"><h2>दायमा जी ऑनलाइन सर्विसेज</h2><hr><h3>बिल / रसीद</h3><p>बिल नंबर: '+esc(bill.number)+'</p><p>तारीख: '+esc(bill.date)+'</p><p>ग्राहक: '+esc(bill.customer)+'</p><p>सेवा: '+esc(bill.description)+'</p><h2>कुल: '+money(bill.amount)+'</h2><p>धन्यवाद!</p><script>window.onload=()=>window.print()<\/script></body></html>');
+    w.document.close();
   });
   document.querySelectorAll('[data-rem]').forEach(b => b.onclick = () => {
     data.reminders.splice(Number(b.dataset.rem),1); localSave();
@@ -234,6 +272,19 @@ function addEntry(type){
   data.entries.push({type,amount,note,date:today()});
   $('amount').value=''; $('note').value=''; localSave();
 }
+$('addCustomer').onclick = () => {
+  const name=$('customerName').value.trim(), phone=$('customerPhone').value.trim(), address=$('customerAddress').value.trim();
+  if(!name) return alert('ग्राहक का नाम भरें।');
+  data.customers.push({name,phone,address,createdAt:Date.now()});
+  $('customerName').value=''; $('customerPhone').value=''; $('customerAddress').value=''; localSave();
+};
+$('createBill').onclick = () => {
+  const customer=$('billCustomer').value.trim(), description=$('billDescription').value.trim(), amount=Number($('billAmount').value);
+  if(!customer || !description || !(amount>0)) return alert('ग्राहक, सेवा और सही रकम भरें।');
+  const number='SP'+Date.now().toString().slice(-8);
+  data.bills.push({number,customer,description,amount,date:today()});
+  $('billCustomer').value=''; $('billDescription').value=''; $('billAmount').value=''; localSave();
+};
 $('addIncome').onclick = () => addEntry('income');
 $('addExpense').onclick = () => addEntry('expense');
 
@@ -306,6 +357,7 @@ async function loadCloud(){
     if(snap.exists()){
       const cloud=snap.data();
       if(validData(cloud.appData)){
+        cloud.appData=normalizeData(cloud.appData);
         // लोकल बदलाव हाल में हुआ हो तो उसे पुराने Cloud डेटा से न बदलें।
         if(Number(cloud.updatedAt||0) >= lastLocalChangeAt){
           data=cloud.appData;
@@ -344,6 +396,7 @@ function watchCloud(){
     if(!snap.exists()) return;
     const cloud=snap.data();
     if(!validData(cloud.appData)) return;
+    cloud.appData=normalizeData(cloud.appData);
     const cloudTime=Number(cloud.updatedAt||0);
     // अपने हालिया लोकल बदलाव को पुराने/लेट snapshot से overwrite न करें।
     if(cloudTime < lastLocalChangeAt) return;
@@ -371,8 +424,9 @@ $('file').onchange=async e=>{
   const file=e.target.files && e.target.files[0]; if(!file) return;
   try{
     const imported=JSON.parse(await file.text());
-    if(!validData(imported)) throw new Error('अमान्य डेटा');
-    data=imported; localSave();
+    const normalized=normalizeData(imported);
+    if(!normalized) throw new Error('अमान्य डेटा');
+    data=normalized; localSave();
     if(user && cloudReady) await queueCloudSave();
     alert('बैकअप इम्पोर्ट हुआ।');
   }catch{alert('गलत बैकअप फाइल।');}
