@@ -92,7 +92,7 @@ small,.muted{color:#94a3b8;font-size:13px}.status{font-size:13px;color:#93c5fd;m
 </section>
 
 
-<section class="card" id="customerCard">
+<section class="card hidden" id="customerCard">
 <h2>👥 ग्राहक रिकॉर्ड</h2>
 <label>ग्राहक का नाम</label><input id="customerName" placeholder="ग्राहक का नाम">
 <label>मोबाइल नंबर</label><input id="customerPhone" type="tel" placeholder="मोबाइल नंबर">
@@ -100,7 +100,7 @@ small,.muted{color:#94a3b8;font-size:13px}.status{font-size:13px;color:#93c5fd;m
 <button class="primary" id="addCustomer" style="width:100%">ग्राहक सेव करें</button>
 <div id="customers" style="margin-top:10px"></div>
 </section>
-<section class="card" id="billingCard">
+<section class="card hidden" id="billingCard">
 <h2>🧾 बिल / रसीद</h2>
 <label>ग्राहक का नाम</label><input id="billCustomer" placeholder="ग्राहक का नाम">
 <label>सेवा / सामान</label><input id="billDescription" placeholder="जैसे PAN आवेदन">
@@ -339,7 +339,7 @@ async function send(){
   addChat('you',q);
   const localAnswer=reply(q);
   if(!AI_ENDPOINT.startsWith('https://') || AI_ENDPOINT.includes('YOUR-WORKER-NAME')){
-    addChat('spell',localAnswer+'\\n\\nAI चैट चालू करने के लिए सुरक्षित सर्वर का URL सेट करना बाकी है।');
+    addChat('spell',localAnswer+'\n\nAI चैट चालू करने के लिए सुरक्षित सर्वर का URL सेट करना बाकी है।');
     speak(localAnswer); return;
   }
   aiBusy=true; $('send').disabled=true; $('send').textContent='सोच रहा हूँ…';
@@ -359,7 +359,7 @@ async function send(){
     $('aiWait')?.remove(); addChat('spell',answer); speak(answer);
     chatHistory.push({role:'user',content:q},{role:'assistant',content:answer});
   }catch(e){
-    $('aiWait')?.remove(); addChat('spell','AI कनेक्शन में समस्या: '+e.message+'\\nबेसिक कमांड: '+localAnswer);
+    $('aiWait')?.remove(); addChat('spell','AI कनेक्शन में समस्या: '+e.message+'\nबेसिक कमांड: '+localAnswer);
   }finally{
     aiBusy=false; $('send').disabled=false; $('send').textContent='भेजें';
   }
