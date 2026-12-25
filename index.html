@@ -326,7 +326,7 @@ function reply(q){
   return 'मैं अभी बेसिक कमांड समझता हूँ। EMI, कमाई, खर्च या रिमाइंडर पूछें। पूर्ण AI बातचीत के लिए अलग AI सेवा जोड़नी होगी।';
 }
 // AI endpoint is hosted separately so the provider secret never enters browser code.
-const AI_ENDPOINT = 'https://YOUR-WORKER-NAME.YOUR-SUBDOMAIN.workers.dev/chat';
+const AI_ENDPOINT = 'https://spell-ai-chat.asdayma-keer123.workers.dev/chat';
 const chatHistory = [];
 let aiBusy = false;
 function addChat(role, text){
