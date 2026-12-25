@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="112" fill="#111827"/>
+<path d="M256 64 292 190 418 226 292 262 256 388 220 262 94 226 220 190Z" fill="#60a5fa"/>
+<text x="256" y="454" font-family="Arial,sans-serif" font-size="58" font-weight="700" text-anchor="middle" fill="#fff">SPELL</text>
+</svg>
