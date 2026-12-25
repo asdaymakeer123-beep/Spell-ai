@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111827">
+<title>SPELL AI</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{font-family:system-ui,-apple-system,"Noto Sans Devanagari",sans-serif;color:#e5e7eb;background:#0b1220}
+*{box-sizing:border-box}body{margin:0}
+header{padding:20px;background:linear-gradient(135deg,#172554,#111827);border-bottom:1px solid #334155}
+h1{margin:0;font-size:27px}header p{margin:5px 0;color:#cbd5e1;font-size:13px}
+main{max-width:1000px;margin:auto;padding:15px;display:grid;gap:13px}
+.card{background:#111c2f;border:1px solid #26364e;border-radius:17px;padding:15px}
+h2{font-size:17px;margin:0 0 12px}
+input,button{font:inherit;border:1px solid #475569;border-radius:10px;padding:11px;background:#17243a;color:#fff}
+input{width:100%;margin:5px 0 10px}button{cursor:pointer;font-weight:650}
+.primary{background:#2563eb;border-color:#2563eb}.green{background:#0f766e;border-color:#0f766e}.danger{background:#7f1d1d;border-color:#7f1d1d}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:100px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:9px}
+.stat{background:#0b1424;padding:12px;border-radius:11px}
+.stat b{display:block;font-size:20px;margin-top:4px}
+.chat{min-height:100px;max-height:270px;overflow:auto;background:#0b1424;border-radius:11px;padding:10px}
+.msg{padding:8px 10px;margin:7px 0;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.you{background:#1e3a5f;margin-left:12%}.spell{background:#1e293b;margin-right:12%}
+small,.muted{color:#94a3b8;font-size:13px}.status{font-size:13px;color:#93c5fd;margin-top:8px}
+.hidden{display:none!important}.wide{grid-column:1/-1}
+@media(min-width:760px){main{grid-template-columns:1.15fr .85fr}}
+</style>
+</head>
+<body>
+<header><h1>✦ SPELL AI</h1><p>Personal + Business Assistant · OTP Login · Cloud Sync</p></header>
+<main>
+<section class="card wide" id="authCard">
+<h2>🔐 SPELL अकाउंट में लॉगिन</h2>
+<p class="muted">मोबाइल नंबर पर OTP भेजकर सुरक्षित लॉगिन करें। Firebase Authentication सेटअप आवश्यक है।</p>
+<label>देश कोड सहित मोबाइल नंबर</label>
+<input id="phone" type="tel" placeholder="+91XXXXXXXXXX" autocomplete="tel">
+<div id="recaptcha-container"></div>
+<div class="row">
+<button class="primary" id="sendOtp">OTP भेजें</button>
+<button id="logout" class="danger hidden">लॉगआउट</button>
+</div>
+<div id="otpArea" class="hidden">
+<label>OTP दर्ज करें</label>
+<input id="otp" inputmode="numeric" maxlength="6" placeholder="6 अंकों का OTP">
+<button class="green" id="verifyOtp" style="width:100%">OTP सत्यापित करें</button>
+</div>
+<div class="status" id="authStatus">Firebase से कनेक्शन जाँचा जा रहा है…</div>
+</section>
+
+<section class="card wide hidden" id="appCard">
+<h2>🎙️ SPELL से बात करें</h2>
+<div class="chat" id="chat"><div class="msg spell">नमस्ते! मैं SPELL हूँ। EMI, आज की कमाई, खर्च और रिमाइंडर के बारे में पूछें।</div></div>
+<div class="row" style="margin-top:9px">
+<input id="prompt" placeholder="हिंदी में लिखें…">
+<button class="primary" id="send">भेजें</button>
+<button class="green" id="listen">🎤 बोलें</button>
+</div>
+<div class="status" id="voiceStatus">वॉइस सुविधा ब्राउज़र सपोर्ट पर निर्भर है।</div>
+</section>
+
+<section class="card hidden" id="businessCard">
+<h2>📊 बिजनेस हिसाब</h2>
+<div class="grid">
+<div class="stat"><small>आज की कमाई</small><b id="incomeTotal">₹0</b></div>
+<div class="stat"><small>आज का खर्च</small><b id="expenseTotal">₹0</b></div>
+<div class="stat"><small>आज का शुद्ध</small><b id="netTotal">₹0</b></div>
+</div>
+<label>रकम (₹)</label><input id="amount" type="number" min="0" placeholder="500">
+<label>विवरण</label><input id="note" placeholder="PAN सेवा">
+<div class="row"><button class="primary" id="addIncome">+ कमाई</button><button id="addExpense">− खर्च</button></div>
+<div id="entries" class="muted" style="margin-top:10px"></div>
+</section>
+
+<section class="card hidden" id="financeCard">
+<h2>💳 EMI ट्रैकर</h2>
+<label>लोन / कंपनी</label><input id="loanName" placeholder="Home Credit">
+<label>मासिक EMI (₹)</label><input id="loanAmount" type="number" min="0">
+<label>बाकी किस्तें</label><input id="loanMonths" type="number" min="0">
+<button class="primary" id="addLoan" style="width:100%">EMI जोड़ें</button>
+<div id="loans" style="margin-top:10px"></div>
+</section>
+
+<section class="card hidden" id="reminderCard">
+<h2>⏰ रिमाइंडर</h2>
+<label>रिमाइंडर</label><input id="reminderText" placeholder="बिजली बिल भरना">
+<label>तारीख</label><input id="reminderDate" type="date">
+<button class="primary" id="addReminder" style="width:100%">रिमाइंडर सेव करें</button>
+<div id="reminders" style="margin-top:10px"></div>
+</section>
+
+<section class="card wide hidden" id="syncCard">
+<h2>☁️ Cloud Sync और बैकअप</h2>
+<p class="muted" id="syncInfo">लॉगिन के बाद आपका डेटा आपके अकाउंट से सिंक होगा।</p>
+<div class="row">
+<button id="syncNow" class="primary">अभी Sync करें</button>
+<button id="export">लोकल बैकअप डाउनलोड</button>
+<button id="importBtn">बैकअप इम्पोर्ट</button>
+<input type="file" id="file" accept="application/json" hidden>
+</div>
+<p class="muted">एक ही मोबाइल नंबर से लॉगिन करने पर डेटा उसी SPELL अकाउंट से जुड़ेगा। समय-समय पर बैकअप डाउनलोड करते रहें।</p>
+</section>
+</main>
+<footer style="text-align:center;color:#64748b;padding:12px">SPELL AI · Cloud Sync</footer>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {
+  getAuth, RecaptchaVerifier, signInWithPhoneNumber,
+  onAuthStateChanged, signOut
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {
+  getFirestore, doc, getDoc, setDoc, onSnapshot
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+// Firebase Console > Project settings > Your apps से अपनी Web App config जाँचें।
+const firebaseConfig = {
+  apiKey: "AIzaSyCR425G1mEVBditzRrvVl3qzY5jU9bzm-4",
+  authDomain: "spell-ai-2d596.firebaseapp.com",
+  projectId: "spell-ai-2d596",
+  storageBucket: "spell-ai-2d596.firebasestorage.app",
+  messagingSenderId: "64410965881",
+  appId: "1:64410965881:web:32c4394553f3c4fa6381a",
+  measurementId: "G-T1GY6K7Z6F"
+};
+
+const $ = id => document.getElementById(id);
+const today = () => {
+  const d = new Date();
+  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0,10);
+};
+const money = n => '₹' + Number(n || 0).toLocaleString('en-IN');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+}[c]));
+
+let app, auth, db, confirmation = null, user = null, recaptcha = null;
+let unsubscribe = null;
+let lastLocalChangeAt = 0;
+let cloudReady = false;
+let saveQueue = Promise.resolve();
+
+function emptyData(){ return {entries:[], loans:[], reminders:[]}; }
+function validData(value){
+  return value &&
+    Array.isArray(value.entries) &&
+    Array.isArray(value.loans) &&
+    Array.isArray(value.reminders);
+}
+function readLocal(){
+  try {
+    const saved = JSON.parse(localStorage.getItem('spell_local') || 'null');
+    return validData(saved) ? saved : emptyData();
+  } catch { return emptyData(); }
+}
+let data = readLocal();
+
+function setStatus(t){ $('authStatus').textContent = t; }
+function showApp(on){
+  ['appCard','businessCard','financeCard','reminderCard','syncCard']
+    .forEach(id => $(id).classList.toggle('hidden', !on));
+  $('logout').classList.toggle('hidden', !on);
+  $('authCard').classList.toggle('hidden', false);
+}
+function render(){
+  const todays = data.entries.filter(x => x.date === today());
+  const inc = todays.filter(x => x.type === 'income').reduce((a,x)=>a+Number(x.amount||0),0);
+  const exp = todays.filter(x => x.type === 'expense').reduce((a,x)=>a+Number(x.amount||0),0);
+  $('incomeTotal').textContent = money(inc);
+  $('expenseTotal').textContent = money(exp);
+  $('netTotal').textContent = money(inc-exp);
+
+  $('entries').innerHTML = data.entries.slice(-8).reverse().map(x =>
+    `<div>• ${esc(x.date)} · ${esc(x.note)} · ${x.type==='income'?'+':'−'}${money(x.amount)}</div>`
+  ).join('') || 'अभी कोई एंट्री नहीं।';
+
+  $('loans').innerHTML = data.loans.map((x,i) =>
+    `<div class="stat" style="margin:6px 0"><b>${esc(x.name)}</b>${money(x.amount)} × ${Number(x.months)} किस्तें <button data-loan="${i}" style="float:right;padding:4px">हटाएँ</button></div>`
+  ).join('') || '<span class="muted">कोई EMI नहीं।</span>';
+
+  $('reminders').innerHTML = data.reminders.map((x,i) =>
+    `<div class="stat" style="margin:6px 0">${esc(x.date)} · ${esc(x.text)} <button data-rem="${i}" style="float:right;padding:4px">हटाएँ</button></div>`
+  ).join('') || '<span class="muted">कोई रिमाइंडर नहीं।</span>';
+
+  document.querySelectorAll('[data-loan]').forEach(b => b.onclick = () => {
+    data.loans.splice(Number(b.dataset.loan),1); localSave();
+  });
+  document.querySelectorAll('[data-rem]').forEach(b => b.onclick = () => {
+    data.reminders.splice(Number(b.dataset.rem),1); localSave();
+  });
+}
+
+// हर बदलाव पहले फोन/कंप्यूटर के लोकल स्टोरेज में सेव होगा,
+// फिर लॉगिन होने पर उसी अकाउंट के Firestore दस्तावेज़ में सेव होगा।
+function localSave(){
+  lastLocalChangeAt = Date.now();
+  try {
+    localStorage.setItem('spell_local', JSON.stringify(data));
+    render();
+  } catch(e) {
+    $('syncInfo').textContent = 'लोकल सेव नहीं हुआ: ' + e.message;
+    return;
+  }
+  if(user && cloudReady) queueCloudSave();
+}
+function queueCloudSave(){
+  const snapshot = JSON.stringify(data);
+  const changeTime = lastLocalChangeAt;
+  saveQueue = saveQueue.then(async () => {
+    if(!user || !cloudReady) return;
+    try {
+      await setDoc(doc(db,'spellUsers',user.uid), {
+        phone:user.phoneNumber,
+        appData:JSON.parse(snapshot),
+        updatedAt:changeTime
+      });
+      if(changeTime === lastLocalChangeAt) {
+        $('syncInfo').textContent = 'डेटा Cloud में सेव हो गया।';
+      }
+    } catch(e) {
+      $('syncInfo').textContent = 'Cloud सेव नहीं हुआ: ' + e.message;
+    }
+  });
+  return saveQueue;
+}
+
+function addEntry(type){
+  const amount = Number($('amount').value);
+  const note = $('note').value.trim();
+  if(!(amount > 0) || !note) return alert('रकम और विवरण भरें।');
+  data.entries.push({type,amount,note,date:today()});
+  $('amount').value=''; $('note').value=''; localSave();
+}
+$('addIncome').onclick = () => addEntry('income');
+$('addExpense').onclick = () => addEntry('expense');
+
+$('addLoan').onclick = () => {
+  const name=$('loanName').value.trim();
+  const amount=Number($('loanAmount').value);
+  const months=Number($('loanMonths').value);
+  if(!name || amount<=0 || months<=0) return alert('EMI की पूरी जानकारी भरें।');
+  data.loans.push({name,amount,months});
+  $('loanName').value=''; $('loanAmount').value=''; $('loanMonths').value='';
+  localSave();
+};
+$('addReminder').onclick = () => {
+  const text=$('reminderText').value.trim(), date=$('reminderDate').value;
+  if(!text || !date) return alert('रिमाइंडर और तारीख भरें।');
+  data.reminders.push({text,date});
+  $('reminderText').value=''; $('reminderDate').value='';
+  localSave();
+};
+
+function speak(t){
+  if('speechSynthesis' in window){
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(t); u.lang='hi-IN'; speechSynthesis.speak(u);
+  }
+}
+function reply(q){
+  const s=q.toLowerCase();
+  if(s.includes('emi') || s.includes('किस्त'))
+    return data.loans.length
+      ? 'आपकी कुल दर्ज मासिक EMI '+money(data.loans.reduce((a,x)=>a+Number(x.amount||0),0))+' है। '+data.loans.map(x=>x.name+' '+money(x.amount)+' की '+x.months+' किस्तें').join('; ')
+      : 'अभी EMI दर्ज नहीं है।';
+  if(s.includes('कमाई') || s.includes('आय'))
+    return 'आज दर्ज कमाई '+money(data.entries.filter(x=>x.date===today()&&x.type==='income').reduce((a,x)=>a+Number(x.amount||0),0))+' है।';
+  if(s.includes('खर्च'))
+    return 'आज दर्ज खर्च '+money(data.entries.filter(x=>x.date===today()&&x.type==='expense').reduce((a,x)=>a+Number(x.amount||0),0))+' है।';
+  if(s.includes('रिमाइंडर'))
+    return data.reminders.length ? data.reminders.map(x=>x.date+' को '+x.text).join('; ') : 'कोई रिमाइंडर सेव नहीं है।';
+  return 'मैं अभी बेसिक कमांड समझता हूँ। EMI, कमाई, खर्च या रिमाइंडर पूछें। पूर्ण AI बातचीत के लिए अलग AI सेवा जोड़नी होगी।';
+}
+function send(){
+  const q=$('prompt').value.trim(); if(!q) return;
+  $('prompt').value='';
+  const a=reply(q);
+  $('chat').insertAdjacentHTML('beforeend',
+    `<div class="msg you">${esc(q)}</div><div class="msg spell">${esc(a)}</div>`);
+  $('chat').scrollTop=$('chat').scrollHeight;
+  speak(a);
+}
+$('send').onclick=send;
+$('prompt').addEventListener('keydown',e=>{if(e.key==='Enter')send();});
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SR){
+  const r=new SR(); r.lang='hi-IN';
+  r.onresult=e=>{$('prompt').value=e.results[0][0].transcript;send();};
+  r.onerror=()=>{$('voiceStatus').textContent='आवाज़ पहचानने में समस्या हुई। माइक्रोफोन अनुमति जाँचें।';};
+  $('listen').onclick=()=>{try{r.start();$('voiceStatus').textContent='सुन रहा हूँ…';}catch{}};
+}else{
+  $('listen').onclick=()=>alert('इस ब्राउज़र में voice recognition उपलब्ध नहीं है।');
+}
+
+async function loadCloud(){
+  if(!user) return;
+  cloudReady=false;
+  try{
+    const ref=doc(db,'spellUsers',user.uid);
+    const snap=await getDoc(ref);
+    if(snap.exists()){
+      const cloud=snap.data();
+      if(validData(cloud.appData)){
+        // लोकल बदलाव हाल में हुआ हो तो उसे पुराने Cloud डेटा से न बदलें।
+        if(Number(cloud.updatedAt||0) >= lastLocalChangeAt){
+          data=cloud.appData;
+          localStorage.setItem('spell_local',JSON.stringify(data));
+          render();
+        } else {
+          await queueCloudSave();
+        }
+      } else {
+        $('syncInfo').textContent='Cloud में डेटा का प्रारूप सही नहीं है; लोकल डेटा सुरक्षित रखा गया है।';
+      }
+    } else {
+      await setDoc(ref,{
+        phone:user.phoneNumber,
+        appData:data,
+        updatedAt:Math.max(Date.now(),lastLocalChangeAt)
+      });
+    }
+    cloudReady=true;
+    $('syncInfo').textContent='Cloud कनेक्ट है। बदलाव अपने-आप सेव होंगे।';
+  }catch(e){
+    $('syncInfo').textContent='Cloud Load Error: '+e.message;
+  }
+}
+function watchCloud(){
+  if(!user) return;
+  if(unsubscribe){unsubscribe();unsubscribe=null;}
+  unsubscribe=onSnapshot(doc(db,'spellUsers',user.uid),snap=>{
+    if(!snap.exists()) return;
+    const cloud=snap.data();
+    if(!validData(cloud.appData)) return;
+    const cloudTime=Number(cloud.updatedAt||0);
+    // अपने हालिया लोकल बदलाव को पुराने/लेट snapshot से overwrite न करें।
+    if(cloudTime < lastLocalChangeAt) return;
+    data=cloud.appData;
+    localStorage.setItem('spell_local',JSON.stringify(data));
+    render();
+    $('syncInfo').textContent='Cloud Sync चालू है।';
+  },e=>$('syncInfo').textContent='Sync Error: '+e.message);
+}
+async function sync(){
+  if(!user) return alert('पहले लॉगिन करें।');
+  if(!cloudReady) return alert('Cloud अभी तैयार नहीं है। थोड़ी देर बाद फिर कोशिश करें।');
+  await queueCloudSave();
+}
+$('syncNow').onclick=sync;
+
+$('export').onclick=()=>{
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download='spell-ai-backup.json'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$('importBtn').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const file=e.target.files && e.target.files[0]; if(!file) return;
+  try{
+    const imported=JSON.parse(await file.text());
+    if(!validData(imported)) throw new Error('अमान्य डेटा');
+    data=imported; localSave();
+    if(user && cloudReady) await queueCloudSave();
+    alert('बैकअप इम्पोर्ट हुआ।');
+  }catch{alert('गलत बैकअप फाइल।');}
+  e.target.value='';
+};
+
+async function firebaseInit(){
+  try{
+    app=initializeApp(firebaseConfig);
+    auth=getAuth(app);
+    db=getFirestore(app);
+    onAuthStateChanged(auth,async u=>{
+      user=u;
+      if(u){
+        showApp(true);
+        setStatus('लॉगिन सफल: '+(u.phoneNumber||''));
+        $('syncInfo').textContent='Cloud डेटा लोड हो रहा है…';
+        await loadCloud();
+        if(cloudReady) watchCloud();
+      }else{
+        cloudReady=false;
+        showApp(false);
+        setStatus('लॉगिन करने के लिए मोबाइल नंबर पर OTP भेजें।');
+        if(unsubscribe){unsubscribe();unsubscribe=null;}
+      }
+    });
+  }catch(e){
+    setStatus('Firebase शुरू नहीं हुआ: '+e.message);
+  }
+}
+$('sendOtp').onclick=async()=>{
+  try{
+    const phone=$('phone').value.trim();
+    if(!/^\+\d{10,15}$/.test(phone)) return setStatus('मोबाइल नंबर + देश कोड सहित लिखें, जैसे +91XXXXXXXXXX');
+    if(!recaptcha) recaptcha=new RecaptchaVerifier(auth,'recaptcha-container',{size:'normal'});
+    confirmation=await signInWithPhoneNumber(auth,phone,recaptcha);
+    $('otpArea').classList.remove('hidden');
+    setStatus('OTP भेज दिया गया है। SMS देखें।');
+  }catch(e){
+    setStatus('OTP भेजने में समस्या: '+e.message);
+    if(recaptcha){try{recaptcha.clear();}catch{} recaptcha=null;}
+  }
+};
+$('verifyOtp').onclick=async()=>{
+  if(!confirmation) return setStatus('पहले OTP भेजें।');
+  try{await confirmation.confirm($('otp').value.trim());}
+  catch(e){setStatus('OTP सत्यापित नहीं हुआ: '+e.message);}
+};
+$('logout').onclick=async()=>{
+  try{await signOut(auth);}catch(e){setStatus('लॉगआउट समस्या: '+e.message);}
+};
+
+render();
+firebaseInit();
+</script>
+</body>
+</html>
