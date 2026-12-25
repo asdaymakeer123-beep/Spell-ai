@@ -299,6 +299,7 @@ if(SR){
 async function loadCloud(){
   if(!user) return;
   cloudReady=false;
+  let needsUpload=false;
   try{
     const ref=doc(db,'spellUsers',user.uid);
     const snap=await getDoc(ref);
@@ -311,7 +312,8 @@ async function loadCloud(){
           localStorage.setItem('spell_local',JSON.stringify(data));
           render();
         } else {
-          await queueCloudSave();
+          // पहले Cloud तैयार करें, फिर लोकल डेटा अपलोड करें।
+          needsUpload=true;
         }
       } else {
         $('syncInfo').textContent='Cloud में डेटा का प्रारूप सही नहीं है; लोकल डेटा सुरक्षित रखा गया है।';
@@ -323,9 +325,15 @@ async function loadCloud(){
         updatedAt:Math.max(Date.now(),lastLocalChangeAt)
       });
     }
+    // जरूरी: queueCloudSave() cloudReady=true होने के बाद ही चलना चाहिए।
     cloudReady=true;
-    $('syncInfo').textContent='Cloud कनेक्ट है। बदलाव अपने-आप सेव होंगे।';
+    if(needsUpload){
+      await queueCloudSave();
+    } else {
+      $('syncInfo').textContent='Cloud कनेक्ट है। बदलाव अपने-आप सेव होंगे।';
+    }
   }catch(e){
+    cloudReady=false;
     $('syncInfo').textContent='Cloud Load Error: '+e.message;
   }
 }
