@@ -28,7 +28,10 @@ export default {
         "Vary": "Origin"
       }});
     }
-    if (origin !== ALLOWED_ORIGIN) return json({error:"अनुमति नहीं है।"},403);
+    // Browser requests must come from the official SPELL AI site.
+    // Requests without an Origin header (Cloudflare's test panel / server tools)
+    // are allowed to continue to method and Firebase-token validation.
+    if (origin && origin !== ALLOWED_ORIGIN) return json({error:"अनुमति नहीं है।"},403);
     if (request.method !== "POST") return json({error:"केवल POST अनुरोध मान्य है।"},405);
     if (!env.OPENAI_API_KEY || !env.FIREBASE_WEB_API_KEY) return json({error:"सर्वर secrets सेट नहीं हैं।"},503);
 
