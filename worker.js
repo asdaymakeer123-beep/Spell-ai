@@ -66,6 +66,88 @@ export default {
       return json({error:"लॉगिन सत्यापन सेवा उपलब्ध नहीं है।"},502);
     }
 
+    const route = new URL(request.url).pathname;
+    if (route === "/video/analyze") {
+      let upload;
+      try { upload = await request.formData(); }
+      catch { return json({error:"वीडियो अपलोड पढ़ा नहीं जा सका।"},400); }
+      const video = upload.get("video");
+      const goal = String(upload.get("goal") || "वीडियो में सबसे उपयोगी और रोचक हिस्से चुनें।").slice(0,1000);
+      if (!video || typeof video.arrayBuffer !== "function" || !video.size) {
+        return json({error:"वीडियो फ़ाइल नहीं मिली।"},400);
+      }
+      if (video.size > 60 * 1024 * 1024) {
+        return json({error:"AI विश्लेषण के लिए वीडियो 60 MB से छोटा रखें।"},413);
+      }
+      if (video.type !== "video/mp4" && !/\.mp4$/i.test(video.name || "")) {
+        return json({error:"पहले MP4 वीडियो चुनें।"},415);
+      }
+
+      let fileId = "";
+      try {
+        const fileForm = new FormData();
+        fileForm.append("purpose","user_data");
+        fileForm.append("file",video,video.name || "spell-ai-video.mp4");
+        const uploaded = await fetch("https://api.openai.com/v1/files", {
+          method:"POST",
+          headers:{"Authorization":"Bearer " + env.OPENAI_API_KEY},
+          body:fileForm
+        });
+        const uploadedData = await uploaded.json();
+        if (!uploaded.ok || !uploadedData.id) {
+          return json({error:uploadedData.error?.message || "वीडियो OpenAI पर अपलोड नहीं हो पाया।"},502);
+        }
+        fileId = uploadedData.id;
+
+        const analysis = await fetch("https://api.openai.com/v1/responses", {
+          method:"POST",
+          headers:{"Authorization":"Bearer " + env.OPENAI_API_KEY,"Content-Type":"application/json"},
+          body:JSON.stringify({
+            model:"gpt-6.3-astra",
+            tools:[{type:"video_read",execution:"server"}],
+            instructions:"आप एक पेशेवर वीडियो एडिटर हैं। वीडियो के दृश्य और ऑडियो दोनों समझें। केवल वास्तविक उपयोगी, स्पष्ट, अर्थपूर्ण और रोचक हिस्से सुझाएं। बेकार शुरुआत/अंत, लंबे खाली हिस्से, दोहराव और खराब/अस्पष्ट हिस्सों को छोड़ें। क्लिप समय सेकंड में दें, क्रम समयानुसार रखें, क्लिप एक-दूसरे से overlap न करें। अनुमानित समय न गढ़ें; वीडियो में दिखे समय का ही उपयोग करें। जवाब केवल JSON हो: {\"segments\":[{\"start\":0.0,\"end\":5.0,\"reason\":\"छोटा हिंदी कारण\"}]}. कम-से-कम 1 और अधिकतम 12 क्लिप दें। हर क्लिप कम-से-कम 2 सेकंड की हो।",
+            input:[{role:"user",content:[
+              {type:"input_video_reference",execution:"server",file_id:fileId},
+              {type:"input_text",text:"मेरे लिए इस वीडियो का अच्छा highlight edit सुझाएं। मेरा निर्देश: " + goal + " केवल उपयोगी हिस्सों की शुरुआत और अंत के सेकंड JSON में दें।"}
+            ]}],
+            text:{format:{type:"json_object"}},
+            store:false,
+            max_output_tokens:1400
+          })
+        });
+        const result = await analysis.json();
+        if (!analysis.ok) {
+          return json({error:result.error?.message || "AI वीडियो विश्लेषण विफल हुआ।"},502);
+        }
+        const outputText = (result.output || []).flatMap(item => item.content || [])
+          .filter(part => part.type === "output_text")
+          .map(part => part.text).join("\n").trim();
+        if (!outputText) return json({error:"AI ने क्लिप सुझाव नहीं लौटाए।"},502);
+        let parsed;
+        try { parsed = JSON.parse(outputText); }
+        catch { return json({error:"AI का क्लिप परिणाम पढ़ा नहीं जा सका।"},502); }
+        const segments = Array.isArray(parsed.segments) ? parsed.segments.slice(0,12).map(item => ({
+          start:Number(item.start),
+          end:Number(item.end),
+          reason:String(item.reason || "").slice(0,180)
+        })).filter(item => Number.isFinite(item.start) && Number.isFinite(item.end) && item.start >= 0 && item.end-item.start >= 2) : [];
+        if (!segments.length) return json({error:"वीडियो में उपयोगी कट नहीं मिले।"},422);
+        segments.sort((a,b)=>a.start-b.start);
+        return json({segments});
+      } catch {
+        return json({error:"AI वीडियो विश्लेषण सेवा से संपर्क नहीं हो पाया।"},502);
+      } finally {
+        if (fileId) {
+          try {
+            await fetch("https://api.openai.com/v1/files/" + encodeURIComponent(fileId), {
+              method:"DELETE",
+              headers:{"Authorization":"Bearer " + env.OPENAI_API_KEY}
+            });
+          } catch {}
+        }
+      }
+    }
+
     let body;
     try { body = await request.json(); } catch { return json({error:"अनुरोध पढ़ा नहीं जा सका।"},400); }
     const question = String(body.question || "").trim().slice(0,4000);
