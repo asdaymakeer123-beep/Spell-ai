@@ -17,7 +17,20 @@ export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     if (new URL(request.url).pathname === "/health" && request.method === "GET") {
-      return new Response(JSON.stringify({ok:true, service:"SPELL AI Worker", status:"ready"}), {status:200, headers:{"Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store"}});
+      return new Response(JSON.stringify({
+        ok: true,
+        service: "SPELL AI Worker",
+        status: "ready",
+        configured: {
+          openai: Boolean(env.OPENAI_API_KEY),
+          firebase: Boolean(env.FIREBASE_WEB_API_KEY)
+        }
+      }), {status:200, headers:{
+        "Content-Type":"application/json; charset=utf-8",
+        "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+        "Cache-Control":"no-store",
+        "Vary":"Origin"
+      }});
     }
     if (request.method === "OPTIONS") {
       if (origin !== ALLOWED_ORIGIN) return new Response(null, {status: 403});
