@@ -107,4 +107,60 @@ $('export').onclick=async()=>{
  }catch(e){if(recorder&&recorder.state!=='inactive')recorder.stop();else{exporting=false;$('export').disabled=false}setStatus('exportInfo','Export त्रुटि: '+e.message)}
 };
 video.addEventListener('timeupdate',()=>{if(exporting)drawFrame()});
-</script></body></html>
+</script>
+<script>
+(()=> {
+ const $=id=>document.getElementById(id), video=$('video'), file=$('file');
+ const panel=document.createElement('section');
+ panel.className='card wide';
+ panel.innerHTML='<h2>🧠 फ्री ऑटो कट और हिंदी सबटाइटल</h2><p class="muted">ऑटो कट वीडियो की आवाज़ के स्तर से बेहतर हिस्सा चुनता है। हिंदी सबटाइटल आपके ब्राउज़र के Speech Recognition पर निर्भर हैं; Chrome में अनुमति और इंटरनेट लग सकता है।</p><div class="row"><button id="smartCut" class="green">🔊 बेहतर हिस्सा खुद चुनें</button><button id="makeHindi">हिंदी सबटाइटल बनाएं</button></div><div class="status" id="aiStatus">वीडियो चुनने के बाद सुविधा इस्तेमाल करें।</div><a id="srtDownload" class="hidden" download="spell-ai-hindi-subtitles.srt">हिंदी सबटाइटल डाउनलोड करें (.srt)</a>';
+ document.querySelector('main').appendChild(panel);
+ const status=m=>{$('aiStatus').textContent=m};
+ $('smartCut').onclick=async()=>{
+  const f=file.files&&file.files[0]; if(!f)return alert('पहले वीडियो चुनें।');
+  if(!window.AudioContext&&!window.webkitAudioContext)return status('इस ब्राउज़र में ऑडियो विश्लेषण उपलब्ध नहीं है।');
+  $('smartCut').disabled=true;status('आवाज़ का विश्लेषण हो रहा है…');
+  try{
+   const AC=window.AudioContext||window.webkitAudioContext, ac=new AC();
+   const buf=await ac.decodeAudioData(await f.arrayBuffer()), ch=buf.getChannelData(0), sr=buf.sampleRate;
+   const step=Math.max(1,Math.floor(sr*.25)), energies=[];
+   for(let p=0;p<ch.length;p+=step){let sum=0,n=Math.min(step,ch.length-p);for(let j=0;j<n;j+=4)sum+=ch[p+j]*ch[p+j];energies.push(Math.sqrt(sum/Math.max(1,Math.ceil(n/4))))}
+   const maxDur=Math.min(buf.duration,Number($('style').value==='reel'?30:45)), win=Math.max(1,Math.floor(maxDur/.25));
+   let best=0,bestScore=-1,rolling=0;
+   for(let i=0;i<Math.min(win,energies.length);i++)rolling+=energies[i];
+   bestScore=rolling;
+   for(let i=1;i+win<=energies.length;i++){rolling+=energies[i+win-1]-energies[i-1];if(rolling>bestScore){bestScore=rolling;best=i}}
+   const start=best*.25,end=Math.min(buf.duration,start+maxDur);
+   $('start').value=start.toFixed(1);$('end').value=end.toFixed(1);
+   status('ऑटो कट चुना गया: '+start.toFixed(1)+' से '+end.toFixed(1)+' सेकंड। यह आवाज़ के स्तर पर आधारित चयन है, कहानी/दृश्य समझने वाला AI नहीं।');
+   await ac.close();
+  }catch(e){status('विश्लेषण नहीं हो सका: '+e.message)}
+  $('smartCut').disabled=false;
+ };
+ $('makeHindi').onclick=()=>{
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR)return status('इस ब्राउज़र में Speech Recognition नहीं मिला। Android/desktop के नए Chrome में खोलकर देखें।');
+  if(!video.src)return alert('पहले वीडियो चुनें।');
+  const rec=new SR();rec.lang='hi-IN';rec.continuous=true;rec.interimResults=false;
+  const entries=[];let startAt=video.currentTime,stopped=false;
+  const fmt=t=>{t=Math.max(0,t);const ms=Math.floor((t%1)*1000),s=Math.floor(t)%60,m=Math.floor(t/60)%60,h=Math.floor(t/3600);return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+','+String(ms).padStart(3,'0')};
+  $('makeHindi').disabled=true;status('हिंदी सुनने की अनुमति दें। वीडियो चल रहा है तो बोलचाल को टेक्स्ट में बदला जाएगा।');
+  rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal){const text=e.results[i][0].transcript.trim();if(text)entries.push({time:Math.max(startAt,video.currentTime-2.5),text})}}};
+  rec.onerror=e=>status('Speech Recognition संदेश: '+e.error+'. यदि अनुमति मांगी जाए तो माइक्रोफोन/स्पीच अनुमति दें।');
+  rec.onend=()=>{
+   if(stopped)return;
+   stopped=true;video.pause();$('makeHindi').disabled=false;
+   if(!entries.length){status('कोई हिंदी टेक्स्ट नहीं मिला। Chrome में माइक्रोफोन/स्पीच अनुमति देकर फिर प्रयास करें।');return}
+   entries.sort((a,b)=>a.time-b.time);
+   const srt=entries.map((x,i)=>(i+1)+'\n'+fmt(x.time)+' --> '+fmt(x.time+3)+'\n'+x.text+'\n').join('\n');
+   const url=URL.createObjectURL(new Blob([srt],{type:'text/plain;charset=utf-8'}));
+   $('srtDownload').href=url;$('srtDownload').classList.remove('hidden');$('srtDownload').click();
+   status(entries.length+' हिंदी subtitle लाइनें बन गईं। SRT फाइल डाउनलोड हुई है।');
+  };
+  video.onended=()=>{try{rec.stop()}catch{}};
+  rec.start();video.play().catch(()=>status('वीडियो चलाने के लिए Play दबाएँ।'));
+  setTimeout(()=>{if(!stopped){try{rec.stop()}catch{}}},Math.max(1000,(video.duration-video.currentTime)*1000+1500));
+ };
+})();
+</script>
+</body></html>
