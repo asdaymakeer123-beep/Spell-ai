@@ -17,7 +17,20 @@ export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     if (new URL(request.url).pathname === "/health" && request.method === "GET") {
-      return new Response(JSON.stringify({ok:true, service:"SPELL AI Worker", status:"ready"}), {status:200, headers:{"Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store"}});
+      return new Response(JSON.stringify({
+        ok: true,
+        service: "SPELL AI Worker",
+        status: "ready",
+        configured: {
+          openai: Boolean(env.OPENAI_API_KEY),
+          firebase: Boolean(env.FIREBASE_WEB_API_KEY)
+        }
+      }), {status:200, headers:{
+        "Content-Type":"application/json; charset=utf-8",
+        "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+        "Cache-Control":"no-store",
+        "Vary":"Origin"
+      }});
     }
     if (request.method === "OPTIONS") {
       if (origin !== ALLOWED_ORIGIN) return new Response(null, {status: 403});
@@ -72,7 +85,7 @@ export default {
 
     const input = [
       ...history,
-      {role:"user", content:"मेरे SPELL AI ऐप का उपलब्ध डेटा (JSON): " + safeContext + "\\n\\nमेरा सवाल: " + question}
+      {role:"user", content:"मेरे SPELL AI ऐप का उपलब्ध डेटा (JSON): " + safeContext + "\n\nमेरा सवाल: " + question}
     ];
     try {
       const ai = await fetch("https://api.openai.com/v1/responses", {
@@ -90,7 +103,7 @@ export default {
       if (!ai.ok) return json({error:result.error?.message || "AI सेवा ने अनुरोध स्वीकार नहीं किया।"},502);
       const answer = (result.output || []).flatMap(item => item.content || [])
         .filter(part => part.type === "output_text")
-        .map(part => part.text).join("\\n").trim();
+        .map(part => part.text).join("\n").trim();
       if (!answer) return json({error:"AI से खाली जवाब मिला।"},502);
       return json({answer});
     } catch {
