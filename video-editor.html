@@ -25,7 +25,7 @@ video,canvas{width:100%;max-height:55vh;background:#020617;border-radius:12px}
 <body>
 <header><h1>✦ SPELL AI · Video Studio</h1><p>कटिंग • स्मार्ट मोंटाज • फिल्टर • टेक्स्ट • डाउनलोड</p></header>
 <main>
-<section class="card wide"><a href="./">← SPELL AI होम पर वापस जाएँ</a><p class="muted">वीडियो आपके डिवाइस पर ही प्रोसेस होता है। वीडियो सर्वर पर अपलोड नहीं होता। Export के लिए Chrome में WebM सपोर्ट जरूरी है।</p>
+<section class="card wide"><a href="./">← SPELL AI होम पर वापस जाएँ</a><p class="muted">सामान्य कटिंग और Export आपके डिवाइस पर होते हैं। AI विश्लेषण चुनने पर MP4 वीडियो सुरक्षित सर्वर के माध्यम से OpenAI को भेजा जाएगा। AI के लिए 60 MB सीमा और अलग API शुल्क लागू हो सकता है।</p>
 <label>अपना वीडियो चुनें</label><input id="file" type="file" accept="video/*">
 <div class="status" id="fileInfo">पहले वीडियो चुनें।</div></section>
 <section class="card"><h2>🎬 वीडियो प्रीव्यू</h2><div class="preview"><video id="video" controls playsinline></video></div>
@@ -41,7 +41,14 @@ video,canvas{width:100%;max-height:55vh;background:#020617;border-radius:12px}
 <label>वीडियो पर टेक्स्ट</label><input id="caption" maxlength="80" placeholder="अपना टाइटल लिखें">
 <label>टेक्स्ट की जगह</label><select id="captionPos"><option value="bottom">नीचे</option><option value="top">ऊपर</option><option value="center">बीच में</option></select>
 <div class="row" style="margin-top:12px"><button class="green" id="smartCut">🧠 स्मार्ट कट बनाएं</button><button id="clearClips" class="danger">सभी कट हटाएँ</button></div>
-<div class="status" id="autoInfo">स्मार्ट कट आवाज़ के स्तर से अच्छे हिस्से चुनता है; यह अभी दृश्य समझने वाला क्लाउड AI नहीं है।</div>
+<div class="status" id="autoInfo">स्मार्ट कट आवाज़ के स्तर से हिस्से चुनता है। नीचे वाला AI विकल्प दृश्य और ऑडियो दोनों समझने के लिए है।</div>
+</section>
+<section class="card wide">
+<h2>🤖 AI से वीडियो समझें</h2>
+<label>AI को क्या करना चाहिए?</label>
+<input id="aiGoal" maxlength="500" value="वीडियो के सबसे अच्छे highlights चुनें और बेकार/दोहराए गए हिस्से हटाने के लिए कट सुझाएं।">
+<button class="primary" id="aiAnalyze" style="width:100%">AI से वीडियो का विश्लेषण करें</button>
+<div class="status" id="aiStatus">AI विश्लेषण के लिए SPELL अकाउंट में लॉगिन और MP4 वीडियो जरूरी है। AI द्वारा सुझाए गए कट आपकी सूची में आएँगे; Export दबाने पर ही नया वीडियो बनेगा।</div>
 </section>
 <section class="card wide"><h2>✂️ आपकी कट सूची <span class="pill" id="clipCount">0 क्लिप</span></h2><div id="clips"><p class="muted">अभी कोई क्लिप नहीं। शुरुआत और अंत चुनकर क्लिप जोड़ें या स्मार्ट कट बनाएं।</p></div>
 <p class="muted">Export में केवल इस सूची के हिस्से जुड़ेंगे। सूची का क्रम ही वीडियो का क्रम होगा।</p></section>
@@ -56,7 +63,28 @@ video,canvas{width:100%;max-height:55vh;background:#020617;border-radius:12px}
 </div>
 <canvas id="canvas" class="hidden"></canvas></section>
 </main>
-<script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+const firebaseConfig = {
+  apiKey: "AIzaSyCR425G1mEVBditzRrvVl3qzY5jU9bzm-4",
+  authDomain: "spell-ai-2d596.firebaseapp.com",
+  projectId: "spell-ai-2d596",
+  storageBucket: "spell-ai-2d596.firebasestorage.app",
+  messagingSenderId: "64410965881",
+  appId: "1:64410965881:web:32c4394553f3c4fa6381a",
+  measurementId: "G-T1GY6K7Z6F"
+};
+const firebaseApp = initializeApp(firebaseConfig);
+const auth = getAuth(firebaseApp);
+const AI_WORKER_URL = "https://spell-ai-chat.asdayma-keer123.workers.dev";
+let currentUser = null;
+let authResolved;
+const authReady = new Promise(resolve => { authResolved = resolve; });
+onAuthStateChanged(auth, user => {
+  currentUser = user;
+  if (authResolved) { authResolved(user); authResolved = null; }
+});
 const $=id=>document.getElementById(id),video=$('video'),canvas=$('canvas'),ctx=canvas.getContext('2d');
 let objectUrl='',outputUrl='',clips=[],busy=false,raf=0;
 const status=(id,msg)=>$(id).textContent=msg;
@@ -77,6 +105,41 @@ $('play').onclick=()=>video.play();$('pause').onclick=()=>video.pause();
 $('previewCut').onclick=async()=>{if(!video.src)return alert('पहले वीडियो चुनें।');const s=clamp(Number($('start').value)||0,0,video.duration);video.currentTime=s;await video.play()};
 $('addClip').onclick=()=>{if(!video.src)return alert('पहले वीडियो चुनें।');const s=clamp(Number($('start').value)||0,0,video.duration),e=clamp(Number($('end').value)||video.duration,0,video.duration);if(e-s<.25)return alert('क्लिप कम-से-कम 0.25 सेकंड की रखें।');clips.push({s,e});showClips();status('autoInfo','क्लिप कट सूची में जोड़ दी गई।')};
 $('clearClips').onclick=()=>{clips=[];showClips();status('autoInfo','कट सूची साफ कर दी गई।')};
+$('aiAnalyze').onclick=async()=>{
+ const f=$('file').files&&$('file').files[0];
+ if(!f)return alert('पहले MP4 वीडियो चुनें।');
+ if(f.size>60*1024*1024)return status('aiStatus','वीडियो 60 MB से बड़ा है। छोटा MP4 चुनें।');
+ if(f.type!=='video/mp4'&&!/\.mp4$/i.test(f.name))return status('aiStatus','AI विश्लेषण के लिए MP4 वीडियो चुनें।');
+ $('aiAnalyze').disabled=true;
+ status('aiStatus','SPELL अकाउंट की जाँच हो रही है…');
+ try{
+  const signedIn=await authReady;
+  if(!signedIn){status('aiStatus','पहले SPELL AI होम पेज पर मोबाइल OTP से लॉगिन करें, फिर वीडियो एडिटर खोलें।');return}
+  const token=await signedIn.getIdToken();
+  const form=new FormData();
+  form.append('video',f,f.name);
+  form.append('goal',$('aiGoal').value.trim());
+  status('aiStatus','वीडियो OpenAI को भेजा जा रहा है। कृपया टैब खुला रखें…');
+  const response=await fetch(AI_WORKER_URL+'/video/analyze',{
+   method:'POST',
+   headers:{'Authorization':'Bearer '+token},
+   body:form
+  });
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error||'AI विश्लेषण विफल हुआ।');
+  const duration=Number.isFinite(video.duration)?video.duration:Infinity;
+  const suggestions=(Array.isArray(result.segments)?result.segments:[])
+   .map(x=>({s:clamp(Number(x.start),0,duration),e:clamp(Number(x.end),0,duration),reason:String(x.reason||'AI highlight')}))
+   .filter(x=>Number.isFinite(x.s)&&Number.isFinite(x.e)&&x.e-x.s>=2)
+   .sort((a,b)=>a.s-b.s);
+  if(!suggestions.length)throw new Error('AI ने उपयोगी क्लिप नहीं सुझाईं।');
+  clips=suggestions.map(x=>({s:x.s,e:x.e}));
+  showClips();
+  status('aiStatus','AI ने '+clips.length+' उपयोगी क्लिप सुझाईं। '+suggestions.map((x,i)=>(i+1)+'. '+x.s.toFixed(1)+'–'+x.e.toFixed(1)+' सेकंड: '+x.reason).join(' | '));
+  status('autoInfo','AI ने दृश्य और ऑडियो के आधार पर कट सुझाए हैं। Export दबाकर नया वीडियो बनाएं।');
+ }catch(e){status('aiStatus','AI त्रुटि: '+e.message)}
+ finally{$('aiAnalyze').disabled=false}
+};
 $('style').onchange=()=>{const v=$('style').value;if(v==='reel'||v==='status')$('ratio').value='9:16';if(v==='youtube')$('ratio').value='16:9'};
 function dims(){let r=$('ratio').value;if(r==='original'&&video.videoWidth){let w=720,h=Math.round(720*video.videoHeight/video.videoWidth);return {w,h}}let a=r.split(':').map(Number);return {w:720,h:Math.round(720*a[1]/a[0])}}
 function drawFrame(alpha=1){
@@ -128,7 +191,7 @@ $('export').onclick=async()=>{
   }
   rec.stop();await stopped;
   const blob=new Blob(chunks,{type:mime});if(!blob.size)throw Error('रिकॉर्डिंग खाली बनी।');
-  outputUrl=URL.createObjectURL(blob);$('download').href=outputUrl;$('download').classList.remove('hidden');$('outputPreview').src=outputUrl;$('resultPanel').classList.remove('hidden');$('resultDetails').textContent='क्लिप '+clips.length+' क्लिप · '+clips.reduce((sum,c)=>sum+(c.e-c.s),0).toFixed(1)+' सेकंड · '+(blob.size/1048576).toFixed(1)+' MB · WebM';
+  outputUrl=URL.createObjectURL(blob);$('download').href=outputUrl;$('download').classList.remove('hidden');$('outputPreview').src=outputUrl;$('resultPanel').classList.remove('hidden');$('resultDetails').textContent='कुल क्लिप: '+clips.length+' · '+clips.reduce((sum,c)=>sum+(c.e-c.s),0).toFixed(1)+' सेकंड · '+(blob.size/1048576).toFixed(1)+' MB · WebM';
   $('download').click();
   status('exportInfo','सफल! नया वीडियो रेंडर हुआ है। नीचे प्रीव्यू देखें; डाउनलोड लिंक भी उपलब्ध है।');
  }catch(e){if(rec&&rec.state!=='inactive')rec.stop();status('exportInfo','Export त्रुटि: '+e.message+'. कृपया Chrome में फिर कोशिश करें।')}

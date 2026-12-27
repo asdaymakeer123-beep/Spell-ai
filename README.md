@@ -45,3 +45,12 @@ The repository now contains `worker.js`, a Cloudflare Worker backend for the Ope
 7. In `index.html`, replace the `AI_ENDPOINT` placeholder with that URL plus `/chat`, e.g. `https://spell-ai-chat.<your-subdomain>.workers.dev/chat`, and commit the change.
 
 OpenAI API usage may incur separate charges. Do not paste the OpenAI key into GitHub, this chat, or browser code. The app sends the current question and selected app records (including finance/customer/bill data) to the AI provider to answer; use only if comfortable with that data sharing. The Worker currently restricts browser requests to the GitHub Pages origin and verifies Firebase sign-in, but production use should add rate limiting and usage limits.
+
+## AI video highlight analysis
+
+The video editor includes an optional AI analysis route at `/video/analyze`.
+- Requires a signed-in Firebase phone account and an MP4 video no larger than 60 MB.
+- When the user explicitly clicks **AI से वीडियो का विश्लेषण करें**, the selected video is uploaded through the Cloudflare Worker to OpenAI for visual and audio analysis using GPT-6.3 Astra `video_read`.
+- The AI returns timestamped highlight segments. The browser adds those segments to the cut list; the user must still press Export to render the edited WebM.
+- Manual editing and local export remain on-device. AI analysis sends the selected video to OpenAI and may incur API charges. OpenAI temporary file is deleted after the analysis request completes.
+- After updating `worker.js`, redeploy the Cloudflare Worker. The GitHub Pages deployment only publishes the browser UI; it does not deploy the Worker.
