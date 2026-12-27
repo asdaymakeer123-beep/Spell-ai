@@ -47,12 +47,18 @@ video,canvas{width:100%;max-height:55vh;background:#020617;border-radius:12px}
 <p class="muted">Export में केवल इस सूची के हिस्से जुड़ेंगे। सूची का क्रम ही वीडियो का क्रम होगा।</p></section>
 <section class="card wide"><h2>⬇️ तैयार वीडियो एक्सपोर्ट</h2>
 <button class="primary" id="export" style="width:100%">कट्स और इफेक्ट सहित वीडियो बनाएं और डाउनलोड करें</button>
-<div class="status" id="exportInfo">कम-से-कम एक क्लिप जोड़ें।</div><a id="download" class="hidden" download="spell-ai-edited-video.webm">एडिट किया हुआ वीडियो डाउनलोड करें</a>
+<div class="status" id="exportInfo">कम-से-कम एक क्लिप जोड़ें।</div>
+<a id="download" class="hidden" download="spell-ai-edited-video.webm">एडिट किया हुआ वीडियो डाउनलोड करें</a>
+<div id="resultPanel" class="hidden" style="margin-top:12px">
+<h3 style="font-size:15px">तैयार वीडियो का प्रीव्यू</h3>
+<video id="outputPreview" controls playsinline></video>
+<p class="muted" id="resultDetails"></p>
+</div>
 <canvas id="canvas" class="hidden"></canvas></section>
 </main>
 <script>
 const $=id=>document.getElementById(id),video=$('video'),canvas=$('canvas'),ctx=canvas.getContext('2d');
-let objectUrl='',clips=[],busy=false,raf=0;
+let objectUrl='',outputUrl='',clips=[],busy=false,raf=0;
 const status=(id,msg)=>$(id).textContent=msg;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 function showClips(){
@@ -101,7 +107,7 @@ $('export').onclick=async()=>{
  if(!video.src||!video.duration)return alert('पहले वीडियो चुनें।');if(!clips.length)return alert('पहले क्लिप जोड़ें या स्मार्ट कट बनाएं।');
  if(!window.MediaRecorder||!canvas.captureStream)return alert('इस ब्राउज़र में वीडियो एक्सपोर्ट सपोर्ट नहीं है। नया Chrome इस्तेमाल करें।');
  if(busy)return;const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));if(!mime)return alert('WebM रिकॉर्डिंग इस ब्राउज़र में उपलब्ध नहीं है।');
- busy=true;$('export').disabled=true;$('download').classList.add('hidden');status('exportInfo','वीडियो रेंडर शुरू हो रहा है… टैब खुला रखें।');
+ busy=true;$('export').disabled=true;$('download').classList.add('hidden');$('resultPanel').classList.add('hidden');if(outputUrl){URL.revokeObjectURL(outputUrl);outputUrl=''}status('exportInfo','वीडियो रेंडर शुरू हो रहा है… टैब खुला रखें।');
  const stream=canvas.captureStream(30);let sourceStream=null;
  try{sourceStream=video.captureStream?video.captureStream():video.mozCaptureStream?.();sourceStream?.getAudioTracks().forEach(t=>stream.addTrack(t))}catch{}
  let rec;
@@ -122,8 +128,9 @@ $('export').onclick=async()=>{
   }
   rec.stop();await stopped;
   const blob=new Blob(chunks,{type:mime});if(!blob.size)throw Error('रिकॉर्डिंग खाली बनी।');
-  const url=URL.createObjectURL(blob);$('download').href=url;$('download').classList.remove('hidden');$('download').click();
-  status('exportInfo','सफल! '+clips.length+' कट जोड़कर नया वीडियो बनाया गया · '+(blob.size/1048576).toFixed(1)+' MB · WebM। डाउनलोड अपने-आप शुरू होना चाहिए।');
+  outputUrl=URL.createObjectURL(blob);$('download').href=outputUrl;$('download').classList.remove('hidden');$('outputPreview').src=outputUrl;$('resultPanel').classList.remove('hidden');$('resultDetails').textContent='क्लिप '+clips.length+'개 · '+clips.reduce((sum,c)=>sum+(c.e-c.s),0).toFixed(1)+' सेकंड · '+(blob.size/1048576).toFixed(1)+' MB · WebM';
+  $('download').click();
+  status('exportInfo','सफल! नया वीडियो रेंडर हुआ है। नीचे प्रीव्यू देखें; डाउनलोड लिंक भी उपलब्ध है।');
  }catch(e){if(rec&&rec.state!=='inactive')rec.stop();status('exportInfo','Export त्रुटि: '+e.message+'. कृपया Chrome में फिर कोशिश करें।')}
  finally{cancelAnimationFrame(raf);video.pause();stream.getTracks().forEach(t=>t.stop());busy=false;$('export').disabled=false}
 };
