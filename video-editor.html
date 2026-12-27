@@ -46,7 +46,7 @@ a{color:#93c5fd}@media(min-width:800px){main{grid-template-columns:1.1fr .9fr}}
 </main>
 <script>
 const $=id=>document.getElementById(id), video=$('video'), canvas=$('canvas'), ctx=canvas.getContext('2d');
-let objectUrl='', recorder=null, chunks=[], exporting=false;
+let objectUrl='', recorder=null, chunks=[], exporting=false, renderTimer=null;
 function setStatus(id,msg){$(id).textContent=msg}
 $('file').addEventListener('change',e=>{
  const f=e.target.files&&e.target.files[0];if(!f)return;
@@ -91,21 +91,41 @@ $('export').onclick=async()=>{
  exporting=true;$('export').disabled=true;$('download').classList.add('hidden');chunks=[];
  const stream=canvas.captureStream(30);
  try{const audio=video.captureStream?video.captureStream():video.mozCaptureStream?.();audio?.getAudioTracks().forEach(t=>stream.addTrack(t))}catch{}
+ const finish=()=>{if(recorder&&recorder.state!=='inactive')recorder.stop()};
  recorder=new MediaRecorder(stream,{mimeType:mime});
  recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
  recorder.onstop=()=>{
+  if(renderTimer){clearInterval(renderTimer);renderTimer=null}
   const blob=new Blob(chunks,{type:mime}),url=URL.createObjectURL(blob);
   $('download').href=url;$('download').classList.remove('hidden');
-  setStatus('exportInfo','वीडियो तैयार है · '+(blob.size/1048576).toFixed(1)+' MB · WebM');
+  setStatus('exportInfo','एडिट किया हुआ वीडियो तैयार है · '+(blob.size/1048576).toFixed(1)+' MB · WebM');
   $('download').click();stream.getTracks().forEach(t=>t.stop());exporting=false;$('export').disabled=false;
  };
  try{
-  video.pause();video.currentTime=start;await new Promise((resolve,reject)=>{video.onseeked=resolve;setTimeout(()=>reject(new Error('वीडियो seek नहीं हुआ')),5000)});
-  recorder.start(250);setStatus('exportInfo','वीडियो रेंडर हो रहा है… टैब खुला रखें।');
-  const frame=()=>{if(!exporting)return;drawFrame();if(video.currentTime>=end||video.ended){video.pause();recorder.stop();return}requestAnimationFrame(frame)};
-  drawFrame();await video.play();requestAnimationFrame(frame);
- }catch(e){if(recorder&&recorder.state!=='inactive')recorder.stop();else{exporting=false;$('export').disabled=false}setStatus('exportInfo','Export त्रुटि: '+e.message)}
+  video.pause();
+  await new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>{video.removeEventListener('seeked',done);reject(new Error('वीडियो seek नहीं हुआ'))},8000);
+   const done=()=>{clearTimeout(timer);resolve()};
+   video.addEventListener('seeked',done,{once:true});
+   video.currentTime=start;
+   if(Math.abs(video.currentTime-start)<0.05){clearTimeout(timer);video.removeEventListener('seeked',done);resolve()}
+  });
+  drawFrame();
+  recorder.start(250);
+  setStatus('exportInfo','फिल्टर, फ्रेम और टेक्स्ट सहित वीडियो रेंडर हो रहा है… टैब खुला रखें।');
+  await video.play();
+  renderTimer=setInterval(()=>{
+   drawFrame();
+   if(video.currentTime>=end||video.ended){video.pause();clearInterval(renderTimer);renderTimer=null;finish()}
+  },33);
+ }catch(e){
+  if(renderTimer){clearInterval(renderTimer);renderTimer=null}
+  if(recorder&&recorder.state!=='inactive')recorder.stop();
+  else{exporting=false;$('export').disabled=false;stream.getTracks().forEach(t=>t.stop())}
+  setStatus('exportInfo','Export त्रुटि: '+e.message);
+ }
 };
+
 video.addEventListener('timeupdate',()=>{if(exporting)drawFrame()});
 </script>
 <script>
