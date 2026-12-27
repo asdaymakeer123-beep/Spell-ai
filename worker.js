@@ -85,7 +85,7 @@ export default {
 
     const input = [
       ...history,
-      {role:"user", content:"मेरे SPELL AI ऐप का उपलब्ध डेटा (JSON): " + safeContext + "\\n\\nमेरा सवाल: " + question}
+      {role:"user", content:"मेरे SPELL AI ऐप का उपलब्ध डेटा (JSON): " + safeContext + "\n\nमेरा सवाल: " + question}
     ];
     try {
       const ai = await fetch("https://api.openai.com/v1/responses", {
@@ -103,7 +103,7 @@ export default {
       if (!ai.ok) return json({error:result.error?.message || "AI सेवा ने अनुरोध स्वीकार नहीं किया।"},502);
       const answer = (result.output || []).flatMap(item => item.content || [])
         .filter(part => part.type === "output_text")
-        .map(part => part.text).join("\\n").trim();
+        .map(part => part.text).join("\n").trim();
       if (!answer) return json({error:"AI से खाली जवाब मिला।"},502);
       return json({answer});
     } catch {
