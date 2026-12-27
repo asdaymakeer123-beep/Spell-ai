@@ -2,7 +2,7 @@
 <html lang="hi">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101827"><title>SPELL AI · Free Video Editor</title>
+<meta name="theme-color" content="#101827"><title>SPELL AI · Video Studio</title>
 <style>
 :root{color-scheme:dark;font-family:system-ui,"Noto Sans Devanagari",sans-serif;background:#09111f;color:#edf2f7}
 *{box-sizing:border-box}body{margin:0}header{padding:18px;background:linear-gradient(120deg,#172554,#111827);border-bottom:1px solid #334155}
@@ -11,176 +11,121 @@ main{max-width:1050px;margin:auto;padding:14px;display:grid;gap:13px}
 .card{background:#111c2f;border:1px solid #2a3b55;border-radius:16px;padding:14px}
 h2{font-size:17px;margin:0 0 12px}label{display:block;font-size:13px;color:#cbd5e1;margin:9px 0 5px}
 input,select,button{font:inherit;border:1px solid #475569;border-radius:10px;padding:10px;background:#17243a;color:white;max-width:100%}
-input[type=file]{width:100%}input[type=range]{width:100%;padding:0}button{cursor:pointer;font-weight:650}.primary{background:#2563eb;border-color:#2563eb}.green{background:#0f766e;border-color:#0f766e}
+input[type=file]{width:100%}input[type=range]{width:100%;padding:0}button{cursor:pointer;font-weight:650}.primary{background:#2563eb;border-color:#2563eb}.green{background:#0f766e;border-color:#0f766e}.danger{background:#7f1d1d;border-color:#991b1b}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:110px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}
 video,canvas{width:100%;max-height:55vh;background:#020617;border-radius:12px}
 .preview{display:grid;place-items:center;background:#020617;border-radius:12px;min-height:180px;padding:8px}
 .status{color:#93c5fd;font-size:13px;white-space:pre-wrap;margin-top:8px}
-.wide{grid-column:1/-1}.hidden{display:none!important}
-a{color:#93c5fd}@media(min-width:800px){main{grid-template-columns:1.1fr .9fr}}
+.wide{grid-column:1/-1}.hidden{display:none!important}a{color:#93c5fd}
+.clip{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#1b2a42;border:1px solid #334155;padding:9px;border-radius:9px;margin:6px 0;font-size:13px}
+.clip button{padding:6px 9px}.pill{display:inline-block;background:#1e3a5f;border-radius:20px;padding:3px 8px;font-size:11px;color:#bfdbfe}
+@media(min-width:800px){main{grid-template-columns:1.1fr .9fr}}
 </style></head>
 <body>
-<header><h1>✦ SPELL AI · Free Video Editor</h1><p>आपके डिवाइस पर एडिटिंग · कोई Paid API या Subscription नहीं</p></header>
+<header><h1>✦ SPELL AI · Video Studio</h1><p>कटिंग • स्मार्ट मोंटाज • फिल्टर • टेक्स्ट • डाउनलोड</p></header>
 <main>
-<section class="card wide"><a href="./">← SPELL AI होम पर वापस जाएँ</a><p class="muted">वीडियो आपके ब्राउज़र में प्रोसेस होता है। एडिटिंग के लिए वीडियो किसी सर्वर पर अपलोड नहीं किया जाता।</p>
+<section class="card wide"><a href="./">← SPELL AI होम पर वापस जाएँ</a><p class="muted">वीडियो आपके डिवाइस पर ही प्रोसेस होता है। वीडियो सर्वर पर अपलोड नहीं होता। Export के लिए Chrome में WebM सपोर्ट जरूरी है।</p>
 <label>अपना वीडियो चुनें</label><input id="file" type="file" accept="video/*">
 <div class="status" id="fileInfo">पहले वीडियो चुनें।</div></section>
 <section class="card"><h2>🎬 वीडियो प्रीव्यू</h2><div class="preview"><video id="video" controls playsinline></video></div>
 <div class="row" style="margin-top:9px"><button id="play" class="primary">▶ चलाएँ</button><button id="pause">Ⅱ रोकें</button></div>
-<label>वीडियो की शुरुआत (सेकंड)</label><input id="start" type="number" min="0" step=".1" value="0">
-<label>वीडियो का अंत (सेकंड)</label><input id="end" type="number" min="0" step=".1" value="0">
+<label>क्लिप की शुरुआत (सेकंड)</label><input id="start" type="number" min="0" step=".1" value="0">
+<label>क्लिप का अंत (सेकंड)</label><input id="end" type="number" min="0" step=".1" value="0">
+<div class="row"><button id="addClip" class="green">＋ इस हिस्से को कट सूची में जोड़ें</button><button id="previewCut">चुना हिस्सा देखें</button></div>
 </section>
-<section class="card"><h2>✨ AI ऑटो-एडिट सहायक</h2><p class="muted">फ्री ब्राउज़र टूल से एक-क्लिक बेसिक एडिट सेटिंग लागू करें। यह क्लाउड AI विश्लेषण नहीं है।</p>
-<label>वीडियो का प्रकार</label><select id="style"><option value="reel">Reel / Shorts</option><option value="status">WhatsApp Status</option><option value="clean">साफ-सुथरा वीडियो</option><option value="cinema">Cinematic लुक</option></select>
-<label>स्क्रीन अनुपात</label><select id="ratio"><option value="9:16">9:16 · मोबाइल</option><option value="16:9">16:9 · YouTube</option><option value="1:1">1:1 · Square</option></select>
-<label>फिल्टर</label><select id="filter"><option value="none">Original</option><option value="contrast(1.12) saturate(1.2)">Vibrant</option><option value="grayscale(1)">Black & White</option><option value="sepia(.55)">Warm</option></select>
+<section class="card"><h2>✨ एडिटिंग सेटिंग</h2>
+<label>वीडियो स्टाइल</label><select id="style"><option value="reel">Reel / Shorts</option><option value="status">WhatsApp Status</option><option value="youtube">YouTube</option><option value="clean">साफ-सुथरा वीडियो</option></select>
+<label>स्क्रीन अनुपात</label><select id="ratio"><option value="9:16">9:16 · मोबाइल</option><option value="16:9">16:9 · YouTube</option><option value="1:1">1:1 · Square</option><option value="original">Original अनुपात</option></select>
+<label>फिल्टर</label><select id="filter"><option value="none">Original</option><option value="contrast(1.15) saturate(1.25)">Vibrant</option><option value="grayscale(1)">Black & White</option><option value="sepia(.6)">Warm</option><option value="brightness(1.12) contrast(1.08)">Bright</option></select>
 <label>वीडियो पर टेक्स्ट</label><input id="caption" maxlength="80" placeholder="अपना टाइटल लिखें">
-<button class="green" id="auto" style="width:100%;margin-top:12px">✨ Auto Edit सेटिंग लागू करें</button>
-<div class="status" id="autoInfo">वीडियो चुनने के बाद Auto Edit दबाएँ।</div>
+<label>टेक्स्ट की जगह</label><select id="captionPos"><option value="bottom">नीचे</option><option value="top">ऊपर</option><option value="center">बीच में</option></select>
+<div class="row" style="margin-top:12px"><button class="green" id="smartCut">🧠 स्मार्ट कट बनाएं</button><button id="clearClips" class="danger">सभी कट हटाएँ</button></div>
+<div class="status" id="autoInfo">स्मार्ट कट आवाज़ के स्तर से अच्छे हिस्से चुनता है; यह अभी दृश्य समझने वाला क्लाउड AI नहीं है।</div>
 </section>
-<section class="card wide"><h2>⬇️ तैयार वीडियो एक्सपोर्ट</h2><p class="muted">Export के दौरान टैब खुला रखें। समर्थित ब्राउज़र में WebM फाइल बनेगी।</p>
-<button class="primary" id="export" style="width:100%">वीडियो तैयार करें और डाउनलोड करें</button>
-<div class="status" id="exportInfo">अभी कोई एक्सपोर्ट नहीं हुआ।</div><a id="download" class="hidden" download="spell-ai-edited-video.webm">एडिट किया हुआ वीडियो डाउनलोड करें</a>
+<section class="card wide"><h2>✂️ आपकी कट सूची <span class="pill" id="clipCount">0 क्लिप</span></h2><div id="clips"><p class="muted">अभी कोई क्लिप नहीं। शुरुआत और अंत चुनकर क्लिप जोड़ें या स्मार्ट कट बनाएं।</p></div>
+<p class="muted">Export में केवल इस सूची के हिस्से जुड़ेंगे। सूची का क्रम ही वीडियो का क्रम होगा।</p></section>
+<section class="card wide"><h2>⬇️ तैयार वीडियो एक्सपोर्ट</h2>
+<button class="primary" id="export" style="width:100%">कट्स और इफेक्ट सहित वीडियो बनाएं और डाउनलोड करें</button>
+<div class="status" id="exportInfo">कम-से-कम एक क्लिप जोड़ें।</div><a id="download" class="hidden" download="spell-ai-edited-video.webm">एडिट किया हुआ वीडियो डाउनलोड करें</a>
 <canvas id="canvas" class="hidden"></canvas></section>
 </main>
 <script>
-const $=id=>document.getElementById(id), video=$('video'), canvas=$('canvas'), ctx=canvas.getContext('2d');
-let objectUrl='', recorder=null, chunks=[], exporting=false, renderTimer=null;
-function setStatus(id,msg){$(id).textContent=msg}
-$('file').addEventListener('change',e=>{
+const $=id=>document.getElementById(id),video=$('video'),canvas=$('canvas'),ctx=canvas.getContext('2d');
+let objectUrl='',clips=[],busy=false,raf=0;
+const status=(id,msg)=>$(id).textContent=msg;
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+function showClips(){
+ $('clipCount').textContent=clips.length+' क्लिप';
+ $('clips').innerHTML='';
+ if(!clips.length){$('clips').innerHTML='<p class="muted">अभी कोई क्लिप नहीं।</p>';return}
+ clips.forEach((c,i)=>{const d=document.createElement('div');d.className='clip';const span=document.createElement('span');span.textContent=(i+1)+'. '+c.s.toFixed(1)+'s – '+c.e.toFixed(1)+'s  ('+(c.e-c.s).toFixed(1)+'s)';const b=document.createElement('button');b.textContent='हटाएँ';b.onclick=()=>{clips.splice(i,1);showClips()};d.append(span,b);$('clips').append(d)});
+}
+$('file').onchange=e=>{
  const f=e.target.files&&e.target.files[0];if(!f)return;
- if(objectUrl)URL.revokeObjectURL(objectUrl);
- objectUrl=URL.createObjectURL(f);video.src=objectUrl;
- setStatus('fileInfo',f.name+' · '+(f.size/1048576).toFixed(1)+' MB');
- video.onloadedmetadata=()=>{$('start').value=0;$('end').value=video.duration.toFixed(1);setStatus('fileInfo',f.name+' · '+video.videoWidth+'×'+video.videoHeight+' · '+video.duration.toFixed(1)+' सेकंड')};
-});
+ if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);video.src=objectUrl;clips=[];showClips();
+ status('fileInfo',f.name+' · '+(f.size/1048576).toFixed(1)+' MB');
+ video.onloadedmetadata=()=>{$('start').value=0;$('end').value=video.duration.toFixed(1);status('fileInfo',f.name+' · '+video.videoWidth+'×'+video.videoHeight+' · '+video.duration.toFixed(1)+' सेकंड');$('ratio').value='original'};
+};
 $('play').onclick=()=>video.play();$('pause').onclick=()=>video.pause();
-$('auto').onclick=()=>{
- if(!video.src)return alert('पहले वीडियो चुनें।');
- const style=$('style').value;
- $('ratio').value=style==='clean'?'16:9':'9:16';
- $('filter').value=style==='cinema'?'contrast(1.12) saturate(1.2)':style==='clean'?'none':'contrast(1.08) saturate(1.12)';
- if(!$('caption').value)$('caption').value=style==='status'?'आज का खास पल':'मेरी नई वीडियो';
- const duration=video.duration||0;
- $('start').value=0;$('end').value=Math.min(duration,style==='reel'?30:style==='status'?45:duration).toFixed(1);
- setStatus('autoInfo','सेटिंग लागू हो गईं। यह फ्री preset-based auto edit है; AI द्वारा दृश्य/कहानी का विश्लेषण अभी शामिल नहीं है। अब Export दबाएँ।');
-};
-function dimensions(){
- const r=$('ratio').value.split(':').map(Number),w=720,h=Math.round(720*r[1]/r[0]);
- return {w,h};
+$('previewCut').onclick=async()=>{if(!video.src)return alert('पहले वीडियो चुनें।');const s=clamp(Number($('start').value)||0,0,video.duration);video.currentTime=s;await video.play()};
+$('addClip').onclick=()=>{if(!video.src)return alert('पहले वीडियो चुनें।');const s=clamp(Number($('start').value)||0,0,video.duration),e=clamp(Number($('end').value)||video.duration,0,video.duration);if(e-s<.25)return alert('क्लिप कम-से-कम 0.25 सेकंड की रखें।');clips.push({s,e});showClips();status('autoInfo','क्लिप कट सूची में जोड़ दी गई।')};
+$('clearClips').onclick=()=>{clips=[];showClips();status('autoInfo','कट सूची साफ कर दी गई।')};
+$('style').onchange=()=>{const v=$('style').value;if(v==='reel'||v==='status')$('ratio').value='9:16';if(v==='youtube')$('ratio').value='16:9'};
+function dims(){let r=$('ratio').value;if(r==='original'&&video.videoWidth){let w=720,h=Math.round(720*video.videoHeight/video.videoWidth);return {w,h}}let a=r.split(':').map(Number);return {w:720,h:Math.round(720*a[1]/a[0])}}
+function drawFrame(alpha=1){
+ const {w,h}=dims();if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+ ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);if(!video.videoWidth)return;
+ const scale=Math.max(w/video.videoWidth,h/video.videoHeight),sw=w/scale,sh=h/scale,sx=(video.videoWidth-sw)/2,sy=(video.videoHeight-sh)/2;
+ ctx.save();ctx.globalAlpha=alpha;ctx.filter=$('filter').value;ctx.drawImage(video,sx,sy,sw,sh,0,0,w,h);ctx.restore();
+ const t=$('caption').value.trim();if(t){ctx.save();ctx.font='bold 36px system-ui';ctx.textAlign='center';ctx.textBaseline=$('captionPos').value==='top'?'top':$('captionPos').value==='center'?'middle':'bottom';const y=$('captionPos').value==='top'?55:$('captionPos').value==='center'?h/2:h-55;ctx.lineWidth=6;ctx.strokeStyle='rgba(0,0,0,.85)';ctx.fillStyle='#fff';ctx.strokeText(t,w/2,y,w-55);ctx.fillText(t,w/2,y,w-55);ctx.restore()}
 }
-function drawFrame(){
- const {w,h}=dimensions();if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
- ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);
- if(!video.videoWidth)return;
- const scale=Math.max(w/video.videoWidth,h/video.videoHeight),sw=w/scale,sh=h/scale;
- const sx=(video.videoWidth-sw)/2,sy=(video.videoHeight-sh)/2;
- ctx.save();ctx.filter=$('filter').value;ctx.drawImage(video,sx,sy,sw,sh,0,0,w,h);ctx.restore();
- const t=$('caption').value.trim();
- if(t){ctx.save();ctx.font='bold 34px system-ui';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.lineWidth=5;ctx.strokeStyle='rgba(0,0,0,.75)';ctx.fillStyle='#fff';ctx.strokeText(t,w/2,h-55,w-50);ctx.fillText(t,w/2,h-55,w-50);ctx.restore()}
-}
-$('export').onclick=async()=>{
- if(!video.src||!video.duration)return alert('पहले सही वीडियो चुनें।');
- if(!window.MediaRecorder||!canvas.captureStream)return alert('इस ब्राउज़र में वीडियो एक्सपोर्ट सपोर्ट नहीं है। Chrome का नया संस्करण आज़माएँ।');
- if(exporting)return;
- const start=Math.max(0,Number($('start').value)||0),end=Math.min(video.duration,Number($('end').value)||video.duration);
- if(end<=start)return alert('वीडियो का अंत, शुरुआत से आगे होना चाहिए।');
- const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
- if(!mime)return alert('इस ब्राउज़र में WebM रिकॉर्डिंग उपलब्ध नहीं है।');
- exporting=true;$('export').disabled=true;$('download').classList.add('hidden');chunks=[];
- const stream=canvas.captureStream(30);
- try{const audio=video.captureStream?video.captureStream():video.mozCaptureStream?.();audio?.getAudioTracks().forEach(t=>stream.addTrack(t))}catch{}
- const finish=()=>{if(recorder&&recorder.state!=='inactive')recorder.stop()};
- recorder=new MediaRecorder(stream,{mimeType:mime});
- recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
- recorder.onstop=()=>{
-  if(renderTimer){clearInterval(renderTimer);renderTimer=null}
-  const blob=new Blob(chunks,{type:mime}),url=URL.createObjectURL(blob);
-  $('download').href=url;$('download').classList.remove('hidden');
-  setStatus('exportInfo','एडिट किया हुआ वीडियो तैयार है · '+(blob.size/1048576).toFixed(1)+' MB · WebM');
-  $('download').click();stream.getTracks().forEach(t=>t.stop());exporting=false;$('export').disabled=false;
- };
+async function seekTo(t){if(Math.abs(video.currentTime-t)<.04)return;await new Promise((resolve,reject)=>{let done=()=>{clearTimeout(timer);resolve()};let timer=setTimeout(()=>{video.removeEventListener('seeked',done);reject(Error('वीडियो seek नहीं हुआ'))},10000);video.addEventListener('seeked',done,{once:true});video.currentTime=t})}
+$('smartCut').onclick=async()=>{
+ const f=$('file').files&&$('file').files[0];if(!f)return alert('पहले वीडियो चुनें।');
+ const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return status('autoInfo','इस ब्राउज़र में ऑडियो विश्लेषण उपलब्ध नहीं है।');
+ $('smartCut').disabled=true;status('autoInfo','ऑडियो का विश्लेषण हो रहा है…');
  try{
-  video.pause();
-  await new Promise((resolve,reject)=>{
-   const timer=setTimeout(()=>{video.removeEventListener('seeked',done);reject(new Error('वीडियो seek नहीं हुआ'))},8000);
-   const done=()=>{clearTimeout(timer);resolve()};
-   video.addEventListener('seeked',done,{once:true});
-   video.currentTime=start;
-   if(Math.abs(video.currentTime-start)<0.05){clearTimeout(timer);video.removeEventListener('seeked',done);resolve()}
-  });
-  drawFrame();
-  recorder.start(250);
-  setStatus('exportInfo','फिल्टर, फ्रेम और टेक्स्ट सहित वीडियो रेंडर हो रहा है… टैब खुला रखें।');
-  await video.play();
-  renderTimer=setInterval(()=>{
-   drawFrame();
-   if(video.currentTime>=end||video.ended){video.pause();clearInterval(renderTimer);renderTimer=null;finish()}
-  },33);
- }catch(e){
-  if(renderTimer){clearInterval(renderTimer);renderTimer=null}
-  if(recorder&&recorder.state!=='inactive')recorder.stop();
-  else{exporting=false;$('export').disabled=false;stream.getTracks().forEach(t=>t.stop())}
-  setStatus('exportInfo','Export त्रुटि: '+e.message);
- }
+  const ac=new AC(),buf=await ac.decodeAudioData(await f.arrayBuffer()),ch=buf.getChannelData(0),sr=buf.sampleRate,step=Math.max(1,Math.floor(sr*.2)),energy=[];
+  for(let p=0;p<ch.length;p+=step){let sum=0,n=Math.min(step,ch.length-p);for(let j=0;j<n;j+=4)sum+=ch[p+j]*ch[p+j];energy.push(Math.sqrt(sum/Math.max(1,Math.ceil(n/4))))}
+  const dur=buf.duration,block=20,desired=Math.min(6,Math.max(2,Math.ceil(dur/18))),win=Math.max(1,Math.floor(block/.2)),candidates=[];
+  for(let i=0;i+win<=energy.length;i+=Math.max(1,Math.floor(win/2))){let sum=0;for(let j=i;j<i+win;j++)sum+=energy[j];candidates.push({s:i*.2,e:Math.min(dur,(i+win)*.2),score:sum/win})}
+  candidates.sort((a,b)=>b.score-a.score);let chosen=[];
+  for(const c of candidates){if(chosen.length>=desired)break;if(chosen.every(x=>c.e<x.s-2||c.s>x.e+2))chosen.push(c)}
+  chosen.sort((a,b)=>a.s-b.s);clips=chosen.map(c=>({s:c.s,e:c.e}));showClips();await ac.close();
+  status('autoInfo',clips.length+' अलग-अलग हिस्से चुने गए। Export में इनके बीच असली कट लगेंगे। चयन आवाज़ की ऊर्जा पर आधारित है, दृश्य/कहानी की AI पहचान नहीं।');
+ }catch(e){status('autoInfo','ऑडियो विश्लेषण नहीं हो सका: '+e.message)}
+ $('smartCut').disabled=false;
 };
-
-video.addEventListener('timeupdate',()=>{if(exporting)drawFrame()});
-</script>
-<script>
-(()=> {
- const $=id=>document.getElementById(id), video=$('video'), file=$('file');
- const panel=document.createElement('section');
- panel.className='card wide';
- panel.innerHTML='<h2>🧠 फ्री ऑटो कट और हिंदी सबटाइटल</h2><p class="muted">ऑटो कट वीडियो की आवाज़ के स्तर से बेहतर हिस्सा चुनता है। हिंदी सबटाइटल आपके ब्राउज़र के Speech Recognition पर निर्भर हैं; Chrome में अनुमति और इंटरनेट लग सकता है।</p><div class="row"><button id="smartCut" class="green">🔊 बेहतर हिस्सा खुद चुनें</button><button id="makeHindi">हिंदी सबटाइटल बनाएं</button></div><div class="status" id="aiStatus">वीडियो चुनने के बाद सुविधा इस्तेमाल करें।</div><a id="srtDownload" class="hidden" download="spell-ai-hindi-subtitles.srt">हिंदी सबटाइटल डाउनलोड करें (.srt)</a>';
- document.querySelector('main').appendChild(panel);
- const status=m=>{$('aiStatus').textContent=m};
- $('smartCut').onclick=async()=>{
-  const f=file.files&&file.files[0]; if(!f)return alert('पहले वीडियो चुनें।');
-  if(!window.AudioContext&&!window.webkitAudioContext)return status('इस ब्राउज़र में ऑडियो विश्लेषण उपलब्ध नहीं है।');
-  $('smartCut').disabled=true;status('आवाज़ का विश्लेषण हो रहा है…');
-  try{
-   const AC=window.AudioContext||window.webkitAudioContext, ac=new AC();
-   const buf=await ac.decodeAudioData(await f.arrayBuffer()), ch=buf.getChannelData(0), sr=buf.sampleRate;
-   const step=Math.max(1,Math.floor(sr*.25)), energies=[];
-   for(let p=0;p<ch.length;p+=step){let sum=0,n=Math.min(step,ch.length-p);for(let j=0;j<n;j+=4)sum+=ch[p+j]*ch[p+j];energies.push(Math.sqrt(sum/Math.max(1,Math.ceil(n/4))))}
-   const maxDur=Math.min(buf.duration,Number($('style').value==='reel'?30:45)), win=Math.max(1,Math.floor(maxDur/.25));
-   let best=0,bestScore=-1,rolling=0;
-   for(let i=0;i<Math.min(win,energies.length);i++)rolling+=energies[i];
-   bestScore=rolling;
-   for(let i=1;i+win<=energies.length;i++){rolling+=energies[i+win-1]-energies[i-1];if(rolling>bestScore){bestScore=rolling;best=i}}
-   const start=best*.25,end=Math.min(buf.duration,start+maxDur);
-   $('start').value=start.toFixed(1);$('end').value=end.toFixed(1);
-   status('ऑटो कट चुना गया: '+start.toFixed(1)+' से '+end.toFixed(1)+' सेकंड। यह आवाज़ के स्तर पर आधारित चयन है, कहानी/दृश्य समझने वाला AI नहीं।');
-   await ac.close();
-  }catch(e){status('विश्लेषण नहीं हो सका: '+e.message)}
-  $('smartCut').disabled=false;
- };
- $('makeHindi').onclick=()=>{
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR)return status('इस ब्राउज़र में Speech Recognition नहीं मिला। Android/desktop के नए Chrome में खोलकर देखें।');
-  if(!video.src)return alert('पहले वीडियो चुनें।');
-  const rec=new SR();rec.lang='hi-IN';rec.continuous=true;rec.interimResults=false;
-  const entries=[];let startAt=video.currentTime,stopped=false;
-  const fmt=t=>{t=Math.max(0,t);const ms=Math.floor((t%1)*1000),s=Math.floor(t)%60,m=Math.floor(t/60)%60,h=Math.floor(t/3600);return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+','+String(ms).padStart(3,'0')};
-  $('makeHindi').disabled=true;status('हिंदी सुनने की अनुमति दें। वीडियो चल रहा है तो बोलचाल को टेक्स्ट में बदला जाएगा।');
-  rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal){const text=e.results[i][0].transcript.trim();if(text)entries.push({time:Math.max(startAt,video.currentTime-2.5),text})}}};
-  rec.onerror=e=>status('Speech Recognition संदेश: '+e.error+'. यदि अनुमति मांगी जाए तो माइक्रोफोन/स्पीच अनुमति दें।');
-  rec.onend=()=>{
-   if(stopped)return;
-   stopped=true;video.pause();$('makeHindi').disabled=false;
-   if(!entries.length){status('कोई हिंदी टेक्स्ट नहीं मिला। Chrome में माइक्रोफोन/स्पीच अनुमति देकर फिर प्रयास करें।');return}
-   entries.sort((a,b)=>a.time-b.time);
-   const srt=entries.map((x,i)=>(i+1)+'\n'+fmt(x.time)+' --> '+fmt(x.time+3)+'\n'+x.text+'\n').join('\n');
-   const url=URL.createObjectURL(new Blob([srt],{type:'text/plain;charset=utf-8'}));
-   $('srtDownload').href=url;$('srtDownload').classList.remove('hidden');$('srtDownload').click();
-   status(entries.length+' हिंदी subtitle लाइनें बन गईं। SRT फाइल डाउनलोड हुई है।');
-  };
-  video.onended=()=>{try{rec.stop()}catch{}};
-  rec.start();video.play().catch(()=>status('वीडियो चलाने के लिए Play दबाएँ।'));
-  setTimeout(()=>{if(!stopped){try{rec.stop()}catch{}}},Math.max(1000,(video.duration-video.currentTime)*1000+1500));
- };
-})();
+$('export').onclick=async()=>{
+ if(!video.src||!video.duration)return alert('पहले वीडियो चुनें।');if(!clips.length)return alert('पहले क्लिप जोड़ें या स्मार्ट कट बनाएं।');
+ if(!window.MediaRecorder||!canvas.captureStream)return alert('इस ब्राउज़र में वीडियो एक्सपोर्ट सपोर्ट नहीं है। नया Chrome इस्तेमाल करें।');
+ if(busy)return;const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));if(!mime)return alert('WebM रिकॉर्डिंग इस ब्राउज़र में उपलब्ध नहीं है।');
+ busy=true;$('export').disabled=true;$('download').classList.add('hidden');status('exportInfo','वीडियो रेंडर शुरू हो रहा है… टैब खुला रखें।');
+ const stream=canvas.captureStream(30);let sourceStream=null;
+ try{sourceStream=video.captureStream?video.captureStream():video.mozCaptureStream?.();sourceStream?.getAudioTracks().forEach(t=>stream.addTrack(t))}catch{}
+ let rec;
+ try{
+  rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5000000});const chunks=[];
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  const stopped=new Promise(resolve=>rec.onstop=()=>resolve());
+  rec.start(250);video.pause();
+  for(let i=0;i<clips.length;i++){
+   const c=clips[i];await seekTo(c.s);drawFrame();await video.play();
+   status('exportInfo','क्लिप '+(i+1)+' / '+clips.length+' रेंडर हो रही है…');
+   await new Promise((resolve,reject)=>{
+    const tick=()=>{drawFrame();if(video.currentTime>=c.e-.025||video.ended){video.pause();drawFrame();resolve()}else raf=requestAnimationFrame(tick)};
+    const fail=()=>reject(Error('वीडियो प्लेबैक रुक गया'));video.addEventListener('error',fail,{once:true});raf=requestAnimationFrame(tick);
+   });
+   cancelAnimationFrame(raf);
+   if(i<clips.length-1){for(let k=0;k<5;k++){ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);await new Promise(r=>setTimeout(r,35))}}
+  }
+  rec.stop();await stopped;
+  const blob=new Blob(chunks,{type:mime});if(!blob.size)throw Error('रिकॉर्डिंग खाली बनी।');
+  const url=URL.createObjectURL(blob);$('download').href=url;$('download').classList.remove('hidden');$('download').click();
+  status('exportInfo','सफल! '+clips.length+' कट जोड़कर नया वीडियो बनाया गया · '+(blob.size/1048576).toFixed(1)+' MB · WebM। डाउनलोड अपने-आप शुरू होना चाहिए।');
+ }catch(e){if(rec&&rec.state!=='inactive')rec.stop();status('exportInfo','Export त्रुटि: '+e.message+'. कृपया Chrome में फिर कोशिश करें।')}
+ finally{cancelAnimationFrame(raf);video.pause();stream.getTracks().forEach(t=>t.stop());busy=false;$('export').disabled=false}
+};
 </script>
 </body></html>
