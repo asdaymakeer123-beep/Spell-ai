@@ -128,7 +128,7 @@ $('export').onclick=async()=>{
   }
   rec.stop();await stopped;
   const blob=new Blob(chunks,{type:mime});if(!blob.size)throw Error('रिकॉर्डिंग खाली बनी।');
-  outputUrl=URL.createObjectURL(blob);$('download').href=outputUrl;$('download').classList.remove('hidden');$('outputPreview').src=outputUrl;$('resultPanel').classList.remove('hidden');$('resultDetails').textContent='क्लिप '+clips.length+'개 · '+clips.reduce((sum,c)=>sum+(c.e-c.s),0).toFixed(1)+' सेकंड · '+(blob.size/1048576).toFixed(1)+' MB · WebM';
+  outputUrl=URL.createObjectURL(blob);$('download').href=outputUrl;$('download').classList.remove('hidden');$('outputPreview').src=outputUrl;$('resultPanel').classList.remove('hidden');$('resultDetails').textContent='क्लिप '+clips.length+' क्लिप · '+clips.reduce((sum,c)=>sum+(c.e-c.s),0).toFixed(1)+' सेकंड · '+(blob.size/1048576).toFixed(1)+' MB · WebM';
   $('download').click();
   status('exportInfo','सफल! नया वीडियो रेंडर हुआ है। नीचे प्रीव्यू देखें; डाउनलोड लिंक भी उपलब्ध है।');
  }catch(e){if(rec&&rec.state!=='inactive')rec.stop();status('exportInfo','Export त्रुटि: '+e.message+'. कृपया Chrome में फिर कोशिश करें।')}
