@@ -519,7 +519,9 @@ $('sendOtp').onclick=async()=>{
 $('googleLogin').onclick=async()=>{
   const button=$('googleLogin');
   button.disabled=true;
+  setStatus('Google लॉगिन शुरू हो रहा है…');
   try{
+    if(!auth) throw new Error('Firebase अभी शुरू हो रहा है। 5 सेकंड बाद फिर कोशिश करें।');
     const provider=new GoogleAuthProvider();
     provider.setCustomParameters({prompt:'select_account'});
     if(auth.currentUser){
@@ -561,11 +563,27 @@ render();
 firebaseInit();
 </script>
 <script>
+window.addEventListener("error", event => {
+  const status = document.getElementById("authStatus");
+  if (status) status.textContent = "SPELL AI में JavaScript त्रुटि: " + (event.message || "पेज लोड नहीं हुआ");
+});
+window.addEventListener("unhandledrejection", event => {
+  const status = document.getElementById("authStatus");
+  const reason = event.reason && (event.reason.message || event.reason.code);
+  if (status) status.textContent = "SPELL AI लोड समस्या: " + (reason || "कनेक्शन जाँचें");
+});
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(error => {
-      console.warn("SPELL offline support registration failed:", error);
-    });
+  window.addEventListener("load", async () => {
+    try {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map(registration => registration.unregister()));
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.filter(key => key.startsWith("spell-ai-")).map(key => caches.delete(key)));
+      }
+    } catch (error) {
+      console.warn("SPELL cache cleanup:", error);
+    }
   });
 }
 </script>
