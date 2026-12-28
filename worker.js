@@ -13,6 +13,64 @@ function json(data, status=200) {
   });
 }
 
+
+let firebaseJwksCache = null;
+let firebaseJwksExpiry = 0;
+
+function decodeBase64Url(value) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  return Uint8Array.from(atob(padded), ch => ch.charCodeAt(0));
+}
+
+async function verifyFirebaseIdToken(token) {
+  const parts = token.split(".");
+  if (parts.length !== 3) return false;
+
+  let header, claims;
+  try {
+    header = JSON.parse(new TextDecoder().decode(decodeBase64Url(parts[0])));
+    claims = JSON.parse(new TextDecoder().decode(decodeBase64Url(parts[1])));
+  } catch {
+    return false;
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  if (header.alg !== "RS256" || !header.kid ||
+      claims.aud !== "spell-ai-2d596" ||
+      claims.iss !== "https://securetoken.google.com/spell-ai-2d596" ||
+      typeof claims.sub !== "string" || !claims.sub ||
+      !Number.isFinite(claims.exp) || claims.exp <= now ||
+      !Number.isFinite(claims.iat) || claims.iat > now + 300) {
+    return false;
+  }
+
+  try {
+    if (!firebaseJwksCache || Date.now() >= firebaseJwksExpiry) {
+      const response = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");
+      if (!response.ok) return false;
+      const body = await response.json();
+      if (!Array.isArray(body.keys)) return false;
+      firebaseJwksCache = body.keys;
+      const cacheControl = response.headers.get("Cache-Control") || "";
+      const match = cacheControl.match(/max-age=(\d+)/i);
+      firebaseJwksExpiry = Date.now() + Math.min(match ? Number(match[1]) : 3600, 86400) * 1000;
+    }
+
+    const jwk = firebaseJwksCache.find(key => key.kid === header.kid);
+    if (!jwk) return false;
+    const publicKey = await crypto.subtle.importKey(
+      "jwk", jwk, {name:"RSASSA-PKCS1-v1_5", hash:"SHA-256"}, false, ["verify"]
+    );
+    const data = new TextEncoder().encode(parts[0] + "." + parts[1]);
+    return await crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5", publicKey, decodeBase64Url(parts[2]), data
+    );
+  } catch {
+    return false;
+  }
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
@@ -23,7 +81,7 @@ export default {
         status: "ready",
         configured: {
           openai: Boolean(env.OPENAI_API_KEY),
-          firebase: Boolean(env.FIREBASE_WEB_API_KEY)
+          firebase: true
         }
       }), {status:200, headers:{
         "Content-Type":"application/json; charset=utf-8",
@@ -46,25 +104,16 @@ export default {
     // are allowed to continue to method and Firebase-token validation.
     if (origin && origin !== ALLOWED_ORIGIN) return json({error:"अनुमति नहीं है।"},403);
     if (request.method !== "POST") return json({error:"केवल POST अनुरोध मान्य है।"},405);
-    if (!env.OPENAI_API_KEY || !env.FIREBASE_WEB_API_KEY) return json({error:"सर्वर secrets सेट नहीं हैं।"},503);
+    if (!env.OPENAI_API_KEY) return json({error:"OPENAI_API_KEY सर्वर secret सेट नहीं है।"},503);
 
     const authHeader = request.headers.get("Authorization") || "";
     const idToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
     if (!idToken) return json({error:"लॉगिन सत्यापन नहीं मिला।"},401);
 
-    // Verify the Firebase ID token with Firebase Authentication before using the AI service.
-    let identity;
-    try {
-      const verify = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + encodeURIComponent(env.FIREBASE_WEB_API_KEY), {
-        method:"POST",
-        headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({idToken})
-      });
-      identity = await verify.json();
-      if (!verify.ok || !identity.users || !identity.users.length) return json({error:"लॉगिन की पुष्टि नहीं हुई। दोबारा लॉगिन करें।"},401);
-    } catch {
-      return json({error:"लॉगिन सत्यापन सेवा उपलब्ध नहीं है।"},502);
-    }
+    // Verify Firebase ID tokens locally using Google's published signing keys.
+    // This removes the need for a Firebase Web API key secret in Cloudflare.
+    const validToken = await verifyFirebaseIdToken(idToken);
+    if (!validToken) return json({error:"लॉगिन टोकन अमान्य या समाप्त है। SPELL AI से लॉगआउट करके दोबारा OTP लॉगिन करें।"},401);
 
     const route = new URL(request.url).pathname;
     if (route === "/video/analyze") {
