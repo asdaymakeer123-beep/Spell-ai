@@ -142,7 +142,7 @@ footer{border-top:1px solid var(--line);background:#080d19!important;padding:18p
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth, RecaptchaVerifier, signInWithPhoneNumber,
-  GoogleAuthProvider, signInWithPopup, linkWithPopup,
+  GoogleAuthProvider, signInWithRedirect, linkWithRedirect, getRedirectResult,
   onAuthStateChanged, signOut
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
@@ -484,6 +484,12 @@ async function firebaseInit(){
     app=initializeApp(firebaseConfig);
     auth=getAuth(app);
     db=getFirestore(app);
+    try{
+      const redirectResult=await getRedirectResult(auth);
+      if(redirectResult) setStatus('Google लॉगिन सफल। Cloud डेटा लोड हो रहा है…');
+    }catch(e){
+      setStatus('Google लॉगिन समस्या: '+(e.code||e.message));
+    }
     onAuthStateChanged(auth,async u=>{
       user=u;
       if(u){
@@ -525,29 +531,23 @@ $('googleLogin').onclick=async()=>{
     if(auth.currentUser){
       if(auth.currentUser.providerData.some(p=>p.providerId==='google.com')){
         setStatus('यह Google अकाउंट पहले से जुड़ा हुआ है।');
+        button.disabled=false;
         return;
       }
-      // फोन OTP से बने उसी UID में Google जोड़ें, ताकि Cloud डेटा अलग न हो।
-      await linkWithPopup(auth.currentUser,provider);
-      setStatus('Google अकाउंट इसी SPELL अकाउंट से जुड़ गया। अब दोनों डिवाइस पर इसी Google अकाउंट से लॉगिन कर सकते हैं।');
+      // मौजूदा फोन अकाउंट के उसी UID में Google जोड़ें; redirect के बाद डेटा सुरक्षित रहेगा।
+      await linkWithRedirect(auth.currentUser,provider);
     }else{
-      await signInWithPopup(auth,provider);
-      setStatus('Google से लॉगिन सफल। Cloud डेटा लोड हो रहा है…');
+      await signInWithRedirect(auth,provider);
     }
   }catch(e){
+    button.disabled=false;
     if(e.code==='auth/operation-not-allowed'){
       setStatus('Firebase Console में Authentication > Sign-in method > Google चालू करें।');
     }else if(e.code==='auth/credential-already-in-use'){
       setStatus('यह Google अकाउंट किसी दूसरे SPELL UID से जुड़ा है। पुराने डेटा को मिलाए बिना आगे न बढ़ें।');
-    }else if(e.code==='auth/popup-blocked' || e.code==='auth/cancelled-popup-request'){
-      setStatus('Google popup नहीं खुला। Chrome में साइट खोलकर फिर कोशिश करें।');
-    }else if(e.code==='auth/popup-closed-by-user'){
-      setStatus('Google लॉगिन रद्द हुआ। दोबारा कोशिश कर सकते हैं।');
     }else{
-      setStatus('Google लॉगिन समस्या: '+e.message);
+      setStatus('Google लॉगिन समस्या: '+(e.code||e.message));
     }
-  }finally{
-    button.disabled=false;
   }
 };
 $('verifyOtp').onclick=async()=>{
