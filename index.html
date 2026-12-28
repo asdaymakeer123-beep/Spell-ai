@@ -56,6 +56,7 @@ footer{border-top:1px solid var(--line);background:#080d19!important;padding:18p
 <button class="primary" id="sendOtp">OTP भेजें</button>
 <button id="logout" class="danger hidden">लॉगआउट</button>
 </div>
+<button class="green" id="googleLogin" type="button" style="width:100%;margin-top:9px">Google से लॉगिन / फोन अकाउंट से जोड़ें</button>
 <div id="otpArea" class="hidden">
 <label>OTP दर्ज करें</label>
 <input id="otp" inputmode="numeric" maxlength="6" placeholder="6 अंकों का OTP">
@@ -141,6 +142,7 @@ footer{border-top:1px solid var(--line);background:#080d19!important;padding:18p
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth, RecaptchaVerifier, signInWithPhoneNumber,
+  GoogleAuthProvider, signInWithPopup, linkWithPopup,
   onAuthStateChanged, signOut
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
@@ -486,14 +488,14 @@ async function firebaseInit(){
       user=u;
       if(u){
         showApp(true);
-        setStatus('लॉगिन सफल: '+(u.phoneNumber||''));
+        setStatus('लॉगिन सफल: '+(u.phoneNumber||u.displayName||u.email||'Google अकाउंट'));
         $('syncInfo').textContent='Cloud डेटा लोड हो रहा है…';
         await loadCloud();
         if(cloudReady) watchCloud();
       }else{
         cloudReady=false;
         showApp(false);
-        setStatus('लॉगिन करने के लिए मोबाइल नंबर पर OTP भेजें।');
+        setStatus('मोबाइल OTP या Google अकाउंट से लॉगिन करें।');
         if(unsubscribe){unsubscribe();unsubscribe=null;}
       }
     });
@@ -512,6 +514,40 @@ $('sendOtp').onclick=async()=>{
   }catch(e){
     setStatus('OTP भेजने में समस्या: '+e.message);
     if(recaptcha){try{recaptcha.clear();}catch{} recaptcha=null;}
+  }
+};
+$('googleLogin').onclick=async()=>{
+  const button=$('googleLogin');
+  button.disabled=true;
+  try{
+    const provider=new GoogleAuthProvider();
+    provider.setCustomParameters({prompt:'select_account'});
+    if(auth.currentUser){
+      if(auth.currentUser.providerData.some(p=>p.providerId==='google.com')){
+        setStatus('यह Google अकाउंट पहले से जुड़ा हुआ है।');
+        return;
+      }
+      // फोन OTP से बने उसी UID में Google जोड़ें, ताकि Cloud डेटा अलग न हो।
+      await linkWithPopup(auth.currentUser,provider);
+      setStatus('Google अकाउंट इसी SPELL अकाउंट से जुड़ गया। अब दोनों डिवाइस पर इसी Google अकाउंट से लॉगिन कर सकते हैं।');
+    }else{
+      await signInWithPopup(auth,provider);
+      setStatus('Google से लॉगिन सफल। Cloud डेटा लोड हो रहा है…');
+    }
+  }catch(e){
+    if(e.code==='auth/operation-not-allowed'){
+      setStatus('Firebase Console में Authentication > Sign-in method > Google चालू करें।');
+    }else if(e.code==='auth/credential-already-in-use'){
+      setStatus('यह Google अकाउंट किसी दूसरे SPELL UID से जुड़ा है। पुराने डेटा को मिलाए बिना आगे न बढ़ें।');
+    }else if(e.code==='auth/popup-blocked' || e.code==='auth/cancelled-popup-request'){
+      setStatus('Google popup नहीं खुला। Chrome में साइट खोलकर फिर कोशिश करें।');
+    }else if(e.code==='auth/popup-closed-by-user'){
+      setStatus('Google लॉगिन रद्द हुआ। दोबारा कोशिश कर सकते हैं।');
+    }else{
+      setStatus('Google लॉगिन समस्या: '+e.message);
+    }
+  }finally{
+    button.disabled=false;
   }
 };
 $('verifyOtp').onclick=async()=>{
