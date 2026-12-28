@@ -142,7 +142,7 @@ footer{border-top:1px solid var(--line);background:#080d19!important;padding:18p
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth, RecaptchaVerifier, signInWithPhoneNumber,
-  GoogleAuthProvider, signInWithRedirect, linkWithRedirect, getRedirectResult,
+  GoogleAuthProvider, signInWithPopup, linkWithPopup,
   onAuthStateChanged, signOut
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
@@ -484,12 +484,6 @@ async function firebaseInit(){
     app=initializeApp(firebaseConfig);
     auth=getAuth(app);
     db=getFirestore(app);
-    try{
-      const redirectResult=await getRedirectResult(auth);
-      if(redirectResult) setStatus('Google लॉगिन सफल। Cloud डेटा लोड हो रहा है…');
-    }catch(e){
-      setStatus('Google लॉगिन समस्या: '+(e.code||e.message));
-    }
     onAuthStateChanged(auth,async u=>{
       user=u;
       if(u){
@@ -534,15 +528,19 @@ $('googleLogin').onclick=async()=>{
         button.disabled=false;
         return;
       }
-      // मौजूदा फोन अकाउंट के उसी UID में Google जोड़ें; redirect के बाद डेटा सुरक्षित रहेगा।
-      await linkWithRedirect(auth.currentUser,provider);
+      // Popup flow redirect/sessionStorage की initial-state समस्या से बचाता है।
+      await linkWithPopup(auth.currentUser,provider);
+      setStatus('Google अकाउंट आपके मौजूदा फोन अकाउंट से जुड़ गया।');
     }else{
-      await signInWithRedirect(auth,provider);
+      const result=await signInWithPopup(auth,provider);
+      setStatus('Google लॉगिन सफल: '+(result.user.email||result.user.displayName||'अकाउंट'));
     }
   }catch(e){
     button.disabled=false;
     if(e.code==='auth/operation-not-allowed'){
       setStatus('Firebase Console में Authentication > Sign-in method > Google चालू करें।');
+    }else if(e.code==='auth/popup-blocked' || e.code==='auth/cancelled-popup-request'){
+      setStatus('Google popup ब्लॉक हुआ। Chrome में पेज खोलकर popup की अनुमति दें और फिर कोशिश करें।');
     }else if(e.code==='auth/credential-already-in-use'){
       setStatus('यह Google अकाउंट किसी दूसरे SPELL UID से जुड़ा है। पुराने डेटा को मिलाए बिना आगे न बढ़ें।');
     }else{
