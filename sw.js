@@ -1,4 +1,4 @@
-const CACHE_NAME = "spell-ai-shell-v3";
+const CACHE_NAME = "spell-ai-shell-v4";
 const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./spell-icon.svg"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
