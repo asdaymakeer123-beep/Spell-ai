@@ -63,9 +63,10 @@ async function verifyFirebaseIdToken(token) {
       "jwk", jwk, {name:"RSASSA-PKCS1-v1_5", hash:"SHA-256"}, false, ["verify"]
     );
     const data = new TextEncoder().encode(parts[0] + "." + parts[1]);
-    return await crypto.subtle.verify(
+    const signatureValid = await crypto.subtle.verify(
       "RSASSA-PKCS1-v1_5", publicKey, decodeBase64Url(parts[2]), data
     );
+    return signatureValid ? claims : false;
   } catch {
     return false;
   }
@@ -81,7 +82,8 @@ export default {
         status: "ready",
         configured: {
           openai: Boolean(env.OPENAI_API_KEY),
-          firebase: true
+          firebase: true,
+          voice: Boolean(env.VOICE_SERVICE_URL && env.VOICE_SERVICE_TOKEN)
         }
       }), {status:200, headers:{
         "Content-Type":"application/json; charset=utf-8",
@@ -104,8 +106,6 @@ export default {
     // are allowed to continue to method and Firebase-token validation.
     if (origin && origin !== ALLOWED_ORIGIN) return json({error:"अनुमति नहीं है।"},403);
     if (request.method !== "POST") return json({error:"केवल POST अनुरोध मान्य है।"},405);
-    if (!env.OPENAI_API_KEY) return json({error:"OPENAI_API_KEY सर्वर secret सेट नहीं है।"},503);
-
     const authHeader = request.headers.get("Authorization") || "";
     const idToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
     if (!idToken) return json({error:"लॉगिन सत्यापन नहीं मिला।"},401);
@@ -116,6 +116,33 @@ export default {
     if (!validToken) return json({error:"लॉगिन टोकन अमान्य या समाप्त है। SPELL AI से लॉगआउट करके दोबारा OTP लॉगिन करें।"},401);
 
     const route = new URL(request.url).pathname;
+    // Voice biometric requests are authenticated by Firebase and proxied server-to-server.
+    if (route === "/voice/enroll" || route === "/voice/verify") {
+      if (!env.VOICE_SERVICE_URL || !env.VOICE_SERVICE_TOKEN) {
+        return json({error:"Voice service अभी configure नहीं है।"},503);
+      }
+      let voiceBody;
+      try { voiceBody = await request.json(); }
+      catch { return json({error:"आवाज़ अनुरोध पढ़ा नहीं जा सका।"},400); }
+      const audio = typeof voiceBody.audio_base64 === "string" ? voiceBody.audio_base64 : "";
+      if (audio.length < 100 || audio.length > 12_000_000) {
+        return json({error:"रिकॉर्डिंग का आकार सही नहीं है। 3–20 सेकंड की WAV रिकॉर्डिंग दें।"},400);
+      }
+      try {
+        const serviceUrl = env.VOICE_SERVICE_URL.replace(/\\/$/, "") + (route.endsWith("/enroll") ? "/enroll" : "/verify");
+        const upstream = await fetch(serviceUrl, {
+          method:"POST",
+          headers:{"Content-Type":"application/json","X-Service-Token":env.VOICE_SERVICE_TOKEN},
+          body:JSON.stringify({uid:claims.sub,audio_base64:audio})
+        });
+        const result = await upstream.json();
+        return json(result,upstream.status);
+      } catch {
+        return json({error:"Voice service से संपर्क नहीं हो पाया।"},502);
+      }
+    }
+    if (!env.OPENAI_API_KEY) return json({error:"OPENAI_API_KEY सर्वर secret सेट नहीं है।"},503);
+
     if (route === "/video/analyze") {
       let upload;
       try { upload = await request.formData(); }
