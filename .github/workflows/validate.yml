@@ -1,0 +1,54 @@
+name: Validate SPELL AI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate JSON configuration
+        run: |
+          node -e "JSON.parse(require('fs').readFileSync('manifest.webmanifest','utf8'))"
+          node -e "JSON.parse(require('fs').readFileSync('firebase.json','utf8'))"
+      - name: Check Cloudflare Worker syntax
+        run: node --check worker.js
+      - name: Check inline JavaScript in app pages
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import subprocess, tempfile
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__(); self.active=False; self.parts=[]; self.current=[]
+              def handle_starttag(self, tag, attrs):
+                  if tag == "script": self.active=True; self.current=[]
+              def handle_data(self, data):
+                  if self.active: self.current.append(data)
+              def handle_endtag(self, tag):
+                  if tag == "script" and self.active:
+                      code="".join(self.current).strip()
+                      if code: self.parts.append(code)
+                      self.active=False
+          for page in ("index.html","video-editor.html"):
+              parser=Scripts(); parser.feed(Path(page).read_text(encoding="utf-8"))
+              for i, code in enumerate(parser.parts):
+                  suffix=".mjs" if "import " in code else ".js"
+                  with tempfile.NamedTemporaryFile("w",suffix=suffix,delete=False,encoding="utf-8") as f:
+                      f.write(code); name=f.name
+                  subprocess.run(["node","--check",name],check=True)
+              print(f"{page}: {len(parser.parts)} inline script(s) checked")
+          PY
