@@ -7,40 +7,67 @@
 <title>SPELL AI</title>
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-:root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,"Noto Sans Devanagari",sans-serif;color:#edf2ff;background:#070b16;--gold:#e8c477;--muted:#9aa8c2;--line:rgba(174,190,224,.14)}
-*{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 8% 0%,rgba(76,91,180,.24),transparent 38%),radial-gradient(ellipse at 100% 10%,rgba(132,75,174,.16),transparent 32%),#070b16;color:#edf2ff}
-header{position:relative;overflow:hidden;padding:26px clamp(18px,4vw,48px) 28px;background:linear-gradient(115deg,#111d3c,#11182d 54%,#211633);border-bottom:1px solid rgba(232,196,119,.24)}
-header:after{content:"";position:absolute;width:290px;height:290px;border:1px solid rgba(232,196,119,.15);border-radius:50%;right:-80px;top:-170px;box-shadow:0 0 0 25px rgba(232,196,119,.025),0 0 0 55px rgba(232,196,119,.02)}
-header h1{margin:0;font-size:clamp(28px,5vw,40px);font-weight:850;letter-spacing:2px;background:linear-gradient(90deg,#fff4d5,#e8c477 60%,#c9a7ff);-webkit-background-clip:text;background-clip:text;color:transparent}
-header p{margin:8px 0 0;color:#c0cbe0;font-size:13px;letter-spacing:.35px}
-main{width:min(1180px,100%);margin:0 auto;padding:22px clamp(12px,3vw,28px) 38px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
-.card{min-width:0;position:relative;background:linear-gradient(145deg,rgba(20,31,55,.96),rgba(12,19,35,.96));border:1px solid var(--line);border-radius:20px;padding:19px;box-shadow:0 14px 40px rgba(0,0,0,.22);backdrop-filter:blur(14px)}
-.card:before{content:"";position:absolute;inset:0 18px auto;height:1px;background:linear-gradient(90deg,transparent,rgba(232,196,119,.34),transparent)}
-h2{font-size:17px;margin:0 0 14px;color:#f7e7c1;font-weight:750;letter-spacing:.1px}p{line-height:1.55}
-label{display:block;color:#b8c5dc;font-size:12px;font-weight:650;margin:9px 0 3px}
-input,button{font:inherit;border:1px solid rgba(159,178,214,.2);border-radius:12px;padding:12px 13px;background:#0b1427;color:#fff;outline:none}
-input{width:100%;margin:5px 0 10px;transition:border .2s,box-shadow .2s}input:focus{border-color:#d9b86e;box-shadow:0 0 0 3px rgba(217,184,110,.12)}
-button{cursor:pointer;font-weight:700;transition:transform .18s,filter .18s,border-color .18s}button:hover{filter:brightness(1.13);transform:translateY(-1px)}button:disabled{opacity:.55;cursor:wait;transform:none}
-.primary{background:linear-gradient(110deg,#b88a3e,#e4c477);border-color:#e4c477;color:#171421}.green{background:linear-gradient(110deg,#087e79,#16a39a);border-color:#27b8a9;color:white}.danger{background:#702d42;border-color:#a34b62;color:white}
+:root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,"Noto Sans Devanagari",sans-serif;color:#eaf5ff;background:#06101f;--cyan:#55dcff;--teal:#48e0cb;--purple:#a78bfa;--muted:#9db3ca;--line:rgba(117,193,235,.2)}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,rgba(24,104,159,.28),transparent 42%),radial-gradient(ellipse at 0% 50%,rgba(94,61,178,.16),transparent 35%),radial-gradient(ellipse at 100% 65%,rgba(24,155,153,.13),transparent 36%),#06101f;color:#eaf5ff}
+header{position:relative;overflow:hidden;padding:23px clamp(16px,4vw,48px);background:linear-gradient(110deg,rgba(8,30,58,.96),rgba(9,26,45,.94) 55%,rgba(13,37,51,.96));border-bottom:1px solid rgba(85,220,255,.24);box-shadow:0 12px 45px #0005}
+header:after{content:"";position:absolute;width:280px;height:280px;border:1px solid rgba(85,220,255,.17);border-radius:50%;right:-70px;top:-180px;box-shadow:0 0 0 25px #55dcff08,0 0 0 55px #55dcff06}
+header h1{margin:0;font-size:clamp(27px,4vw,38px);font-weight:900;letter-spacing:3px;background:linear-gradient(90deg,#fff,#55dcff 55%,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+header p{margin:7px 0 0;color:#b4d4e8;font-size:13px;letter-spacing:.45px}
+main{width:min(1440px,100%);margin:0 auto;padding:22px clamp(12px,2.5vw,32px) 40px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;align-items:stretch}
+.card{min-width:0;position:relative;background:linear-gradient(145deg,rgba(15,39,65,.91),rgba(8,23,42,.94));border:1px solid var(--line);border-radius:21px;padding:20px;box-shadow:0 16px 44px rgba(0,0,0,.28),inset 0 1px #ffffff0b;backdrop-filter:blur(16px)}
+.card:before{content:"";position:absolute;inset:0 18px auto;height:1px;background:linear-gradient(90deg,transparent,rgba(85,220,255,.42),transparent)}
+h2{font-size:17px;margin:0 0 14px;color:#c9f4ff;font-weight:780;letter-spacing:.15px}p{line-height:1.55}
+label{display:block;color:#b8cfe1;font-size:12px;font-weight:650;margin:9px 0 3px}
+input,button{font:inherit;border:1px solid rgba(133,190,224,.24);border-radius:12px;padding:12px 13px;background:#07172a;color:#f4fbff;outline:none}
+input{width:100%;margin:5px 0 10px;transition:border .2s,box-shadow .2s}input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #55dcff20}
+button{cursor:pointer;font-weight:700;transition:transform .18s,filter .18s,border-color .18s}button:hover{filter:brightness(1.15);transform:translateY(-1px)}button:disabled{opacity:.55;cursor:wait;transform:none}
+.primary{background:linear-gradient(110deg,#087eae,#16b7c5);border-color:#55dcff;color:#031522}.green{background:linear-gradient(110deg,#087e79,#16a99c);border-color:#35d8c5;color:white}.danger{background:#702d42;border-color:#a34b62;color:white}
 .row{display:flex;gap:9px;flex-wrap:wrap}.row>*{flex:1;min-width:100px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
-.stat{background:linear-gradient(145deg,rgba(28,43,72,.9),rgba(12,21,39,.9));border:1px solid rgba(159,178,214,.11);padding:14px;border-radius:14px}.stat b{display:block;font-size:21px;margin-top:5px;color:#f5d995;overflow-wrap:anywhere}
-.chat{min-height:115px;max-height:310px;overflow:auto;background:#080f1e;border:1px solid var(--line);border-radius:14px;padding:12px}
-.msg{padding:10px 12px;margin:8px 0;border-radius:13px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}.you{background:#263a61;margin-left:10%;border:1px solid #3a5483}.spell{background:#17253b;margin-right:10%;border:1px solid #2b405f}
-small,.muted{color:var(--muted);font-size:13px}.status{font-size:13px;color:#e6c879;margin-top:10px;line-height:1.5}.hidden{display:none!important}.wide{grid-column:1/-1}
+.stat{background:linear-gradient(145deg,rgba(20,58,85,.82),rgba(9,30,51,.9));border:1px solid rgba(85,220,255,.14);padding:14px;border-radius:14px}.stat b{display:block;font-size:21px;margin-top:5px;color:#78eaff;overflow-wrap:anywhere}
+.chat{min-height:115px;max-height:310px;overflow:auto;background:#061426;border:1px solid var(--line);border-radius:14px;padding:12px}
+.msg{padding:10px 12px;margin:8px 0;border-radius:13px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}.you{background:#193e66;margin-left:10%;border:1px solid #3279a8}.spell{background:#123b46;margin-right:10%;border:1px solid #267d83}
+small,.muted{color:var(--muted);font-size:13px}.status{font-size:13px;color:#70e7f4;margin-top:10px;line-height:1.5}.hidden{display:none!important}.wide{grid-column:1/-1}
 a{transition:filter .2s,transform .2s}a:hover{filter:brightness(1.15);transform:translateY(-1px)}
-#videoEditorCard{background:radial-gradient(circle at 90% 0%,rgba(120,81,190,.25),transparent 45%),linear-gradient(120deg,#182a50,#17172f);border-color:rgba(192,160,255,.25)}
-#authCard{background:linear-gradient(145deg,rgba(23,36,64,.98),rgba(13,22,40,.98))}
-#appCard{background:linear-gradient(145deg,rgba(26,31,63,.98),rgba(13,20,39,.98));border-color:rgba(176,148,255,.25)}
-#syncCard{background:linear-gradient(145deg,rgba(18,43,53,.92),rgba(12,24,38,.96))}
-footer{border-top:1px solid var(--line);background:#080d19!important;padding:18px!important;letter-spacing:.5px}
-@media(max-width:720px){main{grid-template-columns:1fr;padding:14px 12px 28px;gap:12px}.card{padding:16px;border-radius:17px}header{padding:22px 18px}header h1{font-size:29px}.wide{grid-column:auto}.row>*{min-width:0}}
-@media(min-width:721px){#appCard,#syncCard,#videoEditorCard,#authCard{grid-column:1/-1}}
+#videoEditorCard{background:radial-gradient(circle at 90% 0%,rgba(120,81,190,.25),transparent 45%),linear-gradient(120deg,#102e50,#151d3c);border-color:rgba(167,139,250,.3)}
+#authCard{background:linear-gradient(145deg,rgba(14,42,67,.98),rgba(8,25,45,.98))}
+#appCard{background:linear-gradient(145deg,rgba(12,48,65,.98),rgba(8,24,43,.98));border-color:rgba(85,220,255,.28)}
+#syncCard{background:linear-gradient(145deg,rgba(12,48,53,.92),rgba(8,27,42,.96))}
+#authCard,#appCard,#syncCard,#videoEditorCard{grid-column:1/-1}
+#businessCard,#financeCard,#reminderCard,#customerCard,#billingCard{grid-column:span 6}
+#voiceSecurityCard{grid-column:1/-1}
+#commandHub{grid-column:1/-1;display:grid;grid-template-columns:1fr minmax(190px,270px) 1fr;gap:14px;align-items:center;padding:22px;background:linear-gradient(120deg,rgba(9,30,57,.88),rgba(9,39,53,.9));border:1px solid rgba(85,220,255,.25);border-radius:24px;box-shadow:0 0 55px #087eae18}
+.hub-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.hub-tile{display:flex;gap:10px;align-items:center;min-height:72px;padding:12px;border:1px solid rgba(111,192,226,.19);border-radius:15px;background:linear-gradient(145deg,#102e4a,#0a2037);color:#dff8ff;text-decoration:none;font-size:13px;font-weight:700}
+.hub-tile span:first-child{font-size:22px;filter:drop-shadow(0 0 8px #55dcff77)}
+.hub-core{display:flex;flex-direction:column;align-items:center;text-align:center;gap:9px}
+.bot-orbit{width:174px;height:174px;border-radius:50%;display:grid;place-items:center;border:2px solid #55dcff99;box-shadow:0 0 0 10px #55dcff0c,0 0 0 22px #55dcff08,0 0 36px #28c7ff44,inset 0 0 30px #28c7ff22;position:relative;background:radial-gradient(circle,#174b69,#0a1d35 68%)}
+.bot-face{width:105px;height:105px;border-radius:43% 43% 48% 48%;background:linear-gradient(145deg,#e9fbff,#7babc5);box-shadow:0 8px 24px #0008;position:relative}
+.bot-face:before{content:"";position:absolute;left:15px;right:15px;top:34px;height:35px;border-radius:22px;background:#061b32;box-shadow:inset 0 0 12px #000}
+.bot-face:after{content:"";position:absolute;top:47px;left:31px;width:10px;height:10px;border-radius:50%;background:#58e4ff;box-shadow:32px 0 #58e4ff,0 0 12px #58e4ff,32px 0 12px #58e4ff}
+.hub-core strong{font-size:21px;letter-spacing:2px;color:#e8fbff}.hub-core small{color:#8dbbd2}
+.hub-tile:hover{border-color:#55dcff88;box-shadow:0 0 22px #2bbce522}
+footer{border-top:1px solid var(--line);background:#061321!important;padding:18px!important;letter-spacing:.5px}
+@media(max-width:850px){#commandHub{grid-template-columns:1fr;gap:16px}.hub-core{grid-row:1}.hub-side{grid-template-columns:repeat(2,minmax(0,1fr))}.bot-orbit{width:140px;height:140px}.bot-face{transform:scale(.84)}}
+@media(max-width:640px){main{grid-template-columns:1fr;padding:13px 11px 28px;gap:12px}.card{grid-column:1/-1!important;padding:16px;border-radius:17px}header{padding:20px 16px}header h1{font-size:28px}.hub-side{gap:8px}.hub-tile{min-height:64px;padding:10px;font-size:12px}.row>*{min-width:0}}
 </style>
 </head>
 <body>
-<header><h1>✦ SPELL AI</h1><p>Personal + Business Assistant · OTP Login · Cloud Sync</p></header>
-<main>
+<header><h1>✦ SPELL AI</h1><p>FUTURISTIC AI COMMAND CENTER · PERSONAL + BUSINESS INTELLIGENCE</p></header>
+<main><section id="commandHub" aria-label="SPELL AI Command Center">
+<div class="hub-side">
+<a class="hub-tile" href="#appCard"><span>🧠</span><span>AI Assistant<br><small>Voice + Chat</small></span></a>
+<a class="hub-tile" href="#videoEditorCard"><span>🎬</span><span>AI Video Editor<br><small>Auto workflow</small></span></a>
+<a class="hub-tile" href="#voiceSecurityCard"><span>🛡️</span><span>Security Center<br><small>Voice Guardian</small></span></a>
+<a class="hub-tile" href="#syncCard"><span>☁️</span><span>Cloud & Files<br><small>Account sync</small></span></a>
+</div>
+<div class="hub-core"><div class="bot-orbit"><div class="bot-face"></div></div><strong>SPELL AI</strong><small>Your intelligent command center</small></div>
+<div class="hub-side">
+<a class="hub-tile" href="#businessCard"><span>📊</span><span>Business Hub<br><small>Income + expenses</small></span></a>
+<a class="hub-tile" href="#financeCard"><span>💳</span><span>EMI Manager<br><small>Loans & tracking</small></span></a>
+<a class="hub-tile" href="#customerCard"><span>👥</span><span>Customer CRM<br><small>Customer records</small></span></a>
+<a class="hub-tile" href="#billingCard"><span>🧾</span><span>Billing Center<br><small>Invoices & receipts</small></span></a>
+</div></section>
 <section class="card wide" id="videoEditorCard">
 <h2>🎬 Free AI Video Editor</h2>
 <p class="muted">वीडियो चुनें, Auto Edit preset लगाएँ और अपने मोबाइल या कंप्यूटर पर एडिटेड वीडियो बनाएँ।</p>
