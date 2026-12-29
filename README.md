@@ -1,56 +1,71 @@
 # SPELL AI
 
-Hindi-first personal and business assistant for mobile and desktop.
+Hindi-first personal and business assistant for web, installable mobile PWA, and desktop browser use.
 
-## Current web app
-- Phone OTP sign-in through Firebase Authentication
-- Income and expense entries
-- EMI tracker
-- Reminders
-- Firestore sync for the signed-in user's own profile
-- JSON backup export/import
-- Installable PWA manifest, app icon and basic offline shell
+## Current repository features
+- Futuristic dark AI Command Center interface shared by desktop and mobile layouts.
+- Firebase Phone OTP authentication and optional Google account linking.
+- Income, expense, EMI, reminders, customer records, and basic billing records.
+- Firestore per-user data sync at `spellUsers/{uid}`.
+- Local JSON backup export/import.
+- Installable PWA manifest, icon, and service worker app-shell cache.
+- Video Studio page with local clip editing/export and optional authenticated AI highlight suggestions.
+- Voice Fingerprint enrollment/matching UI and authenticated server proxy. This remains an optional prototype, not a login factor.
 
-## Firebase setup still requiring the project owner's action
-1. In Firebase Console, enable **Authentication → Phone**.
-2. Add the exact GitHub Pages hostname to **Authentication → Settings → Authorized domains**.
-3. Confirm the Firestore database exists.
-4. Deploy the included Firestore rules with Firebase CLI: `firebase deploy --only firestore:rules`.
-5. Test OTP sign-in and cloud sync on the published website.
+## Important deployment status
+GitHub Pages publishes the browser files only. It does not deploy Firebase rules, the Cloudflare Worker, or the separate Voice Fingerprint service.
 
-Committing `firebase.json` and `firestore.rules` does **not** deploy the rules to Firebase.
+After changing `worker.js`, the owner must manually deploy the new code to the existing Cloudflare Worker. The Worker URL configured in `index.html` is:
+`https://spell-ai-chat.asdayma-keer123.workers.dev`
 
-## Important limitations
-- The current assistant replies use basic local command matching; a live AI model is not connected.
-- Customer records, full billing/receipt workflows, scheduled push notifications, and native Android packaging are not yet implemented.
-- Offline support currently caches the app shell only. Firebase sign-in, cloud sync and AI require internet.
-- Never put an AI provider secret/API key in browser JavaScript or commit it to this repository. A secure server-side function and secret configuration are required.
+The current Worker code:
+- Validates Firebase ID tokens locally against Google's published signing keys.
+- Does not require a `FIREBASE_WEB_API_KEY` Worker secret.
+- Requires the `OPENAI_API_KEY` secret for AI chat and AI video analysis.
+- Uses `gpt-6.3-astra` with low reasoning effort for faster responses.
+- Supports optional voice proxy routes only when `VOICE_SERVICE_URL` and `VOICE_SERVICE_TOKEN` are configured.
 
-## Publish
-The static web app is intended for GitHub Pages. Check **Repository → Settings → Pages** and confirm the source branch and published URL. Allow Pages a few minutes to publish after each commit.
+OpenAI API use may incur charges. The browser never receives the OpenAI secret. The AI chat request sends the question, recent chat history, and selected app data (EMI, income/expense, reminders, customer and bill records) to the configured AI provider. Use only if comfortable with that data sharing.
 
+## Firebase owner checks still required
+1. Firebase Authentication → Phone provider must be enabled.
+2. The GitHub Pages hostname must be in Firebase Authentication → Authorized domains.
+3. Firestore database must exist.
+4. Deploy `firestore.rules` using Firebase CLI: `firebase deploy --only firestore:rules`.
+5. Test OTP login and cloud sync on the published website.
 
-## Enable full AI chat (one-time owner setup)
+Committing `firebase.json` and `firestore.rules` does not deploy rules to Firebase.
 
-The repository now contains `worker.js`, a Cloudflare Worker backend for the OpenAI Responses API. The browser never receives the OpenAI secret. The Worker verifies the Firebase login token before forwarding a request.
+## AI chat and video analysis deployment
+1. Open https://dash.cloudflare.com/ and select the existing `spell-ai-chat` Worker.
+2. Open **Edit code**.
+3. Replace the Worker source with the latest `worker.js` from this repository.
+4. Confirm the Worker has the `OPENAI_API_KEY` secret.
+5. Deploy and test `/health`, then test chat from the signed-in SPELL AI site.
 
-1. Open https://dash.cloudflare.com/ and sign in or create a free account.
-2. Go to **Workers & Pages → Create → Create Worker**.
-3. Name it `spell-ai-chat`, create/deploy it, then open **Edit code**.
-4. Replace the sample Worker code with the complete contents of this repository's `worker.js`, then **Deploy**.
-5. In the Worker, open **Settings → Variables and Secrets**. Add these as **Secrets** (never as plain text variables):
-   - `OPENAI_API_KEY`: your OpenAI API key from https://platform.openai.com/api-keys
-   - `FIREBASE_WEB_API_KEY`: the Firebase Web API key from Firebase Project settings → General → Your apps. This is used only to validate Firebase sign-in tokens; it is not the OpenAI secret.
-6. Save and deploy the Worker again. Copy its URL, usually `https://spell-ai-chat.<your-subdomain>.workers.dev`.
-7. In `index.html`, replace the `AI_ENDPOINT` placeholder with that URL plus `/chat`, e.g. `https://spell-ai-chat.<your-subdomain>.workers.dev/chat`, and commit the change.
+AI video analysis requires a signed-in Firebase account and an MP4 video no larger than 60 MB. It sends the selected video through the Worker to OpenAI for analysis. The AI returns timestamped highlights; the user must press Export to render the edited WebM. Manual editing/export remains on-device.
 
-OpenAI API usage may incur separate charges. Do not paste the OpenAI key into GitHub, this chat, or browser code. The app sends the current question and selected app records (including finance/customer/bill data) to the AI provider to answer; use only if comfortable with that data sharing. The Worker currently restricts browser requests to the GitHub Pages origin and verifies Firebase sign-in, but production use should add rate limiting and usage limits.
+## Voice Fingerprint service (optional)
+The separate Python service in `voice-service/` must be hosted independently with:
+- Persistent mounted storage at `/data`.
+- `VOICE_SERVICE_TOKEN`: a long random secret.
+- `VOICE_DB_ENCRYPTION_KEY`: base64 of 32 cryptographically random bytes.
+- `VOICE_DB_PATH=/data/voiceprints.sqlite3`.
 
-## AI video highlight analysis
+Then set Cloudflare Worker secrets:
+- `VOICE_SERVICE_URL`: the HTTPS base URL of the voice service.
+- `VOICE_SERVICE_TOKEN`: exactly the same token configured on the voice-service host.
 
-The video editor includes an optional AI analysis route at `/video/analyze`.
-- Requires a signed-in Firebase phone account and an MP4 video no larger than 60 MB.
-- When the user explicitly clicks **AI से वीडियो का विश्लेषण करें**, the selected video is uploaded through the Cloudflare Worker to OpenAI for visual and audio analysis using GPT-6.3 Astra `video_read`.
-- The AI returns timestamped highlight segments. The browser adds those segments to the cut list; the user must still press Export to render the edited WebM.
-- Manual editing and local export remain on-device. AI analysis sends the selected video to OpenAI and may incur API charges. OpenAI temporary file is deleted after the analysis request completes.
-- After updating `worker.js`, redeploy the Cloudflare Worker. The GitHub Pages deployment only publishes the browser UI; it does not deploy the Worker.
+The service stores encrypted speaker embeddings. It does not detect replayed or cloned voices; its response explicitly reports `liveness=NOT_CHECKED`. Do not use it as a primary authentication factor. Firebase OTP/PIN remain required. A persistent disk and reliable backups are essential; losing the encryption key makes saved voiceprints unreadable.
+
+## Android and desktop packaging
+The current app is an installable web app (PWA). A native Android APK/AAB and a signed desktop installer have not yet been built. They require a packaging/build step and device testing; GitHub Pages alone does not create those installers.
+
+## Free-tier and cost notes
+GitHub Pages and basic PWA hosting can be used without a hosting subscription within their current limits. OpenAI API usage, some hosting providers, and persistent storage may incur charges. Do not promise AI, video analysis, or always-on voice verification as free unless the selected provider's current plan explicitly covers it.
+
+## Security
+- Never commit provider keys, service tokens, encryption keys, or user data.
+- Do not remove OTP/PIN in favor of voice matching.
+- Keep voice biometric matching optional until presentation-attack detection, challenge-response, rate limiting, recovery, and real-device testing are independently validated.
+- Keep user data access restricted to each authenticated Firebase UID.
