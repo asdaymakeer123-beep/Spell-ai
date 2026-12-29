@@ -4,7 +4,7 @@ Hindi-first personal and business assistant for web, installable mobile PWA, and
 
 ## Current repository features
 - Futuristic dark AI Command Center interface shared by desktop and mobile layouts.
-- Firebase Phone OTP authentication and optional Google account linking.
+- Firebase Phone OTP authentication and optional Google account linking. (A separate app PIN feature is not implemented yet.)
 - Income, expense, EMI, reminders, customer records, and basic billing records.
 - Firestore per-user data sync at `spellUsers/{uid}`.
 - Local JSON backup export/import.
@@ -66,6 +66,6 @@ GitHub Pages and basic PWA hosting can be used without a hosting subscription wi
 
 ## Security
 - Never commit provider keys, service tokens, encryption keys, or user data.
-- Do not remove OTP/PIN in favor of voice matching.
+- Do not remove Firebase OTP in favor of voice matching. A separate app PIN layer still needs implementation and security review.
 - Keep voice biometric matching optional until presentation-attack detection, challenge-response, rate limiting, recovery, and real-device testing are independently validated.
 - Keep user data access restricted to each authenticated Firebase UID.
