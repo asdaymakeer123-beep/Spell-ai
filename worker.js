@@ -129,7 +129,7 @@ export default {
         return json({error:"रिकॉर्डिंग का आकार सही नहीं है। 3–20 सेकंड की WAV रिकॉर्डिंग दें।"},400);
       }
       try {
-        const serviceUrl = env.VOICE_SERVICE_URL.replace(/\\/$/, "") + (route.endsWith("/enroll") ? "/enroll" : "/verify");
+        const serviceUrl = env.VOICE_SERVICE_URL.replace(/\/$/, "") + (route.endsWith("/enroll") ? "/enroll" : "/verify");
         const upstream = await fetch(serviceUrl, {
           method:"POST",
           headers:{"Content-Type":"application/json","X-Service-Token":env.VOICE_SERVICE_TOKEN},
