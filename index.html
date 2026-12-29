@@ -132,10 +132,11 @@ footer{border-top:1px solid var(--line);background:#080d19!important;padding:18p
 <div class="stat"><small>Voice Guardian</small><b id="voiceGuardianState" style="font-size:16px">सेटअप बाकी</b><small>संदिग्ध/क्लोन आवाज़ पहचान सर्वर सत्यापन के बाद ही उपलब्ध होगी।</small></div>
 </div>
 <div class="row" style="margin-top:12px">
-<button id="voiceMicCheck" type="button">🎙️ माइक्रोफोन जाँचें</button>
-<button id="voiceSecurityInfo" type="button">सेटअप जानकारी</button>
+<button id="voiceEnroll" type="button">🎙️ Voice Fingerprint रजिस्टर</button>
+<button id="voiceVerify" type="button">🔐 आवाज़ सत्यापित करें</button>
+<button id="voiceSecurityInfo" type="button">सुरक्षा स्थिति</button>
 </div>
-<div class="status" id="voiceSecurityStatus">अभी कोई आवाज़ रिकॉर्ड या सेव नहीं की जा रही है। OTP/PIN/Firebase ही सक्रिय लॉगिन सुरक्षा हैं।</div>
+<div class="status" id="voiceSecurityStatus">5 सेकंड की WAV रिकॉर्डिंग से speaker-match जाँच उपलब्ध होगी। यह anti-spoofing/liveness नहीं है; संवेदनशील कामों के लिए OTP/PIN अभी भी आवश्यक हैं।</div>
 </section>
 <section class="card wide hidden" id="syncCard">
 <h2>☁️ Cloud Sync और बैकअप</h2>
@@ -470,20 +471,70 @@ async function sync(){
   if(!cloudReady) return alert('Cloud अभी तैयार नहीं है। थोड़ी देर बाद फिर कोशिश करें।');
   await queueCloudSave();
 }
-// Voice-security setup scaffold: microphone permission check only; no voiceprint is claimed or stored.
-$('voiceMicCheck').onclick=async()=>{
-  const status=$('voiceSecurityStatus');
-  if(!navigator.mediaDevices?.getUserMedia){status.textContent='इस ब्राउज़र में माइक्रोफोन जाँच उपलब्ध नहीं है।';return;}
+// Voiceprint prototype: PCM WAV is sent only to the authenticated server proxy.
+function pcmToWav(samples, sampleRate){
+  const buffer=new ArrayBuffer(44+samples.length*2), view=new DataView(buffer);
+  const write=(offset,str)=>{for(let i=0;i<str.length;i++)view.setUint8(offset+i,str.charCodeAt(i));};
+  write(0,'RIFF');view.setUint32(4,36+samples.length*2,true);write(8,'WAVE');write(12,'fmt ');
+  view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);
+  view.setUint32(24,sampleRate,true);view.setUint32(28,sampleRate*2,true);
+  view.setUint16(32,2,true);view.setUint16(34,16,true);write(36,'data');
+  view.setUint32(40,samples.length*2,true);
+  for(let i=0;i<samples.length;i++){const s=Math.max(-1,Math.min(1,samples[i]));view.setInt16(44+i*2,s<0?s*32768:s*32767,true);}
+  let binary='';const bytes=new Uint8Array(buffer);for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+async function captureVoice(){
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('इस ब्राउज़र में माइक्रोफोन उपलब्ध नहीं है।');
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,channelCount:1}});
+  let ctx,source,processor;
   try{
-    status.textContent='माइक्रोफोन अनुमति माँगी जा रही है…';
-    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    stream.getTracks().forEach(track=>track.stop());
-    status.textContent='माइक्रोफोन उपलब्ध है। यह केवल अनुमति जाँच थी—आवाज़ रिकॉर्ड/सेव नहीं हुई और Voice Fingerprint अभी सक्रिय नहीं है।';
-  }catch(e){status.textContent='माइक्रोफोन अनुमति नहीं मिली: '+(e.message||'अनुमति जाँचें');}
-};
-$('voiceSecurityInfo').onclick=()=>{
-  alert('Voice Fingerprint और Voice Guardian को वास्तविक सुरक्षा के रूप में चालू करने के लिए Cloudflare Worker पर speaker-verification और anti-spoofing मॉडल/API, सुरक्षित enrollment, और server-side checks जोड़ने होंगे। तब तक OTP, PIN और Firebase लॉगिन ही सुरक्षा हैं।');
-};
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const input=ctx.createMediaStreamSource(stream), chunks=[];
+    processor=ctx.createScriptProcessor(4096,1,1);
+    processor.onaudioprocess=e=>chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+    input.connect(processor);processor.connect(ctx.destination);
+    await new Promise(resolve=>setTimeout(resolve,5000));
+    processor.disconnect();input.disconnect();
+    const total=chunks.reduce((n,x)=>n+x.length,0), joined=new Float32Array(total);
+    let offset=0;for(const part of chunks){joined.set(part,offset);offset+=part.length;}
+    const outLength=Math.floor(joined.length*16000/ctx.sampleRate), resampled=new Float32Array(outLength);
+    for(let i=0;i<outLength;i++)resampled[i]=joined[Math.min(joined.length-1,Math.floor(i*ctx.sampleRate/16000))];
+    return pcmToWav(resampled,16000);
+  }finally{
+    stream.getTracks().forEach(t=>t.stop());
+    if(processor)try{processor.disconnect();}catch{}
+    if(ctx)try{await ctx.close();}catch{}
+  }
+}
+async function voiceRequest(mode){
+  const status=$('voiceSecurityStatus'), button=$(mode==='enroll'?'voiceEnroll':'voiceVerify');
+  if(!auth.currentUser){status.textContent='पहले SPELL AI में लॉगिन करें।';return;}
+  button.disabled=true;
+  try{
+    status.textContent='5 सेकंड रिकॉर्डिंग शुरू—साफ़ आवाज़ में सामान्य रूप से बोलें…';
+    const audio_base64=await captureVoice();
+    status.textContent='सुरक्षित सर्वर पर आवाज़ का मिलान हो रहा है…';
+    const token=await auth.currentUser.getIdToken();
+    const response=await fetch('https://spell-ai-chat.asdayma-keer123.workers.dev/voice/'+mode,{
+      method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
+      body:JSON.stringify({audio_base64})
+    });
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||result.detail||'Voice service error');
+    if(mode==='enroll'){
+      $('voicePrintState').textContent='Voiceprint सेव हुआ (प्रोटोटाइप)';
+      status.textContent='Voice Fingerprint enrollment सेव हुआ। यह speaker match है, anti-spoofing नहीं। OTP/PIN चालू रखें।';
+    }else{
+      status.textContent=result.verified?'आवाज़ का speaker match मिला। फिर भी liveness/anti-spoofing जाँचा नहीं गया—OTP/PIN आवश्यक हैं।':'आवाज़ का मिलान नहीं हुआ। OTP/PIN से ही आगे बढ़ें।';
+      $('voicePrintState').textContent=result.verified?'मिलान मिला':'मिलान नहीं मिला';
+    }
+  }catch(e){status.textContent='Voice जाँच विफल: '+e.message;}
+  finally{button.disabled=false;}
+}
+$('voiceEnroll').onclick=()=>voiceRequest('enroll');
+$('voiceVerify').onclick=()=>voiceRequest('verify');
+$('voiceSecurityInfo').onclick=()=>alert('यह SpeechBrain ECAPA speaker-verification प्रोटोटाइप है। यह आवाज़ के मालिक का मिलान करता है, लेकिन रिकॉर्डेड/क्लोन आवाज़ से सुरक्षा (anti-spoofing/liveness) अभी लागू नहीं है। इसे अकेला या मुख्य लॉगिन factor न मानें; OTP/PIN/Firebase सक्रिय रखें।');
 $('syncNow').onclick=sync;
 
 $('export').onclick=()=>{
