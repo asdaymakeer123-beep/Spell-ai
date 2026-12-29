@@ -225,6 +225,10 @@ export default {
       }
     }
 
+    if (route !== "/chat") {
+      return json({error:"यह SPELL AI API route उपलब्ध नहीं है।"},404);
+    }
+
     let body;
     try { body = await request.json(); } catch { return json({error:"अनुरोध पढ़ा नहीं जा सका।"},400); }
     const question = String(body.question || "").trim().slice(0,4000);
