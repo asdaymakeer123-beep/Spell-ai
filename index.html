@@ -235,6 +235,35 @@ function readLocal(){
   } catch { return emptyData(); }
 }
 let data = normalizeData(readLocal()) || emptyData();
+function accountStorageKey(uid){ return 'spell_local_' + uid; }
+function persistLocal(value, uid=user && user.uid){
+  const serialized=JSON.stringify(value);
+  localStorage.setItem('spell_local',serialized);
+  if(uid) localStorage.setItem(accountStorageKey(uid),serialized);
+}
+function restoreLocalForUser(uid){
+  const owner=localStorage.getItem('spell_local_owner_uid');
+  const accountSaved=localStorage.getItem(accountStorageKey(uid));
+  if(accountSaved){
+    try{ const parsed=JSON.parse(accountSaved); if(validData(parsed)){data=normalizeData(parsed);persistLocal(data,uid);render();return;} }catch{}
+  }
+  // Migrate the old single-profile local backup only once, to the first
+  // authenticated account that claims it. Never copy it across later accounts.
+  if(!owner){
+    const legacy=readLocal();
+    if(validData(legacy)){
+      data=normalizeData(legacy);
+      localStorage.setItem('spell_local_owner_uid',uid);
+      persistLocal(data,uid);
+      render();
+      return;
+    }
+    localStorage.setItem('spell_local_owner_uid',uid);
+  }
+  data=emptyData();
+  persistLocal(data,uid);
+  render();
+}
 
 function setStatus(t){ $('authStatus').textContent = t; }
 function showApp(on){
@@ -293,7 +322,7 @@ function render(){
 function localSave(){
   lastLocalChangeAt = Date.now();
   try {
-    localStorage.setItem('spell_local', JSON.stringify(data));
+    persistLocal(data);
     render();
   } catch(e) {
     $('syncInfo').textContent = 'लोकल सेव नहीं हुआ: ' + e.message;
@@ -456,7 +485,7 @@ async function loadCloud(){
         // लोकल बदलाव हाल में हुआ हो तो उसे पुराने Cloud डेटा से न बदलें।
         if(Number(cloud.updatedAt||0) >= lastLocalChangeAt){
           data=cloud.appData;
-          localStorage.setItem('spell_local',JSON.stringify(data));
+          persistLocal(data,targetUser.uid);
           render();
         } else {
           // पहले Cloud तैयार करें, फिर लोकल डेटा अपलोड करें।
@@ -500,7 +529,7 @@ function watchCloud(){
     // अपने हालिया लोकल बदलाव को पुराने/लेट snapshot से overwrite न करें।
     if(cloudTime < lastLocalChangeAt) return;
     data=cloud.appData;
-    localStorage.setItem('spell_local',JSON.stringify(data));
+    persistLocal(data,targetUid);
     render();
     $('syncInfo').textContent='Cloud Sync चालू है।';
   },e=>$('syncInfo').textContent='Sync Error: '+e.message);
@@ -602,8 +631,14 @@ async function firebaseInit(){
     auth=getAuth(app);
     db=getFirestore(app);
     onAuthStateChanged(auth,async u=>{
+      const previousUid=user && user.uid;
+      if(previousUid && previousUid !== (u && u.uid)){
+        try{persistLocal(data,previousUid);}catch{}
+      }
       user=u;
+      cloudReady=false;
       if(u){
+        restoreLocalForUser(u.uid);
         showApp(true);
         setStatus('लॉगिन सफल: '+(u.phoneNumber||u.displayName||u.email||'Google अकाउंट'));
         $('syncInfo').textContent='Cloud डेटा लोड हो रहा है…';
