@@ -6,7 +6,7 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait-primary",
+  "orientation": "any",
   "background_color": "#06101f",
   "theme_color": "#071b2d",
   "icons": [
@@ -15,6 +15,20 @@
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "SPELL AI Video Studio",
+      "short_name": "Video Studio",
+      "description": "Open the SPELL AI video editor",
+      "url": "./video-editor.html",
+      "icons": [
+        {
+          "src": "./spell-icon.svg",
+          "sizes": "any"
+        }
+      ]
     }
   ]
 }
