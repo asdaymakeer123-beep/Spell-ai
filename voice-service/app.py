@@ -2,6 +2,7 @@ import base64
 import io
 import os
 import sqlite3
+import hmac
 from contextlib import contextmanager
 
 import numpy as np
@@ -12,7 +13,9 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 from speechbrain.inference.speaker import EncoderClassifier
 
-SERVICE_TOKEN = os.environ["VOICE_SERVICE_TOKEN"]
+SERVICE_TOKEN = os.environ.get("VOICE_SERVICE_TOKEN", "")
+if len(SERVICE_TOKEN) < 32:
+    raise RuntimeError("VOICE_SERVICE_TOKEN must be set to a random secret of at least 32 characters")
 try:
     DB_ENCRYPTION_KEY = base64.b64decode(os.environ["VOICE_DB_ENCRYPTION_KEY"], validate=True)
     if len(DB_ENCRYPTION_KEY) != 32:
@@ -30,7 +33,7 @@ class AudioRequest(BaseModel):
     audio_base64: str = Field(min_length=100, max_length=12_000_000)
 
 def authorize(token: str | None):
-    if not token or token != SERVICE_TOKEN:
+    if not token or not hmac.compare_digest(token, SERVICE_TOKEN):
         raise HTTPException(status_code=401, detail="Unauthorized")
 
 @contextmanager
