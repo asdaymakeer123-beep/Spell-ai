@@ -124,6 +124,19 @@ footer{border-top:1px solid var(--line);background:#080d19!important;padding:18p
 <div id="bills" style="margin-top:10px"></div>
 </section>
 
+<section class="card wide hidden" id="voiceSecurityCard">
+<h2>🛡️ Voice Guardian + Voice Fingerprint</h2>
+<p class="muted">मुख्य सुरक्षा मॉड्यूल — OTP, PIN और Firebase लॉगिन के साथ अतिरिक्त पहचान परत।</p>
+<div class="grid">
+<div class="stat"><small>Voice Fingerprint</small><b id="voicePrintState" style="font-size:16px">मॉडल कनेक्शन बाकी</b><small>असली speaker-verification सेवा जुड़ने तक पहचान सक्रिय नहीं होगी।</small></div>
+<div class="stat"><small>Voice Guardian</small><b id="voiceGuardianState" style="font-size:16px">सेटअप बाकी</b><small>संदिग्ध/क्लोन आवाज़ पहचान सर्वर सत्यापन के बाद ही उपलब्ध होगी।</small></div>
+</div>
+<div class="row" style="margin-top:12px">
+<button id="voiceMicCheck" type="button">🎙️ माइक्रोफोन जाँचें</button>
+<button id="voiceSecurityInfo" type="button">सेटअप जानकारी</button>
+</div>
+<div class="status" id="voiceSecurityStatus">अभी कोई आवाज़ रिकॉर्ड या सेव नहीं की जा रही है। OTP/PIN/Firebase ही सक्रिय लॉगिन सुरक्षा हैं।</div>
+</section>
 <section class="card wide hidden" id="syncCard">
 <h2>☁️ Cloud Sync और बैकअप</h2>
 <p class="muted" id="syncInfo">लॉगिन के बाद आपका डेटा आपके अकाउंट से सिंक होगा।</p>
@@ -197,7 +210,7 @@ let data = normalizeData(readLocal()) || emptyData();
 
 function setStatus(t){ $('authStatus').textContent = t; }
 function showApp(on){
-  ['appCard','businessCard','financeCard','reminderCard','customerCard','billingCard','syncCard']
+  ['appCard','businessCard','financeCard','reminderCard','customerCard','billingCard','syncCard','voiceSecurityCard']
     .forEach(id => $(id).classList.toggle('hidden', !on));
   $('logout').classList.toggle('hidden', !on);
   $('authCard').classList.toggle('hidden', false);
@@ -457,6 +470,20 @@ async function sync(){
   if(!cloudReady) return alert('Cloud अभी तैयार नहीं है। थोड़ी देर बाद फिर कोशिश करें।');
   await queueCloudSave();
 }
+// Voice-security setup scaffold: microphone permission check only; no voiceprint is claimed or stored.
+$('voiceMicCheck').onclick=async()=>{
+  const status=$('voiceSecurityStatus');
+  if(!navigator.mediaDevices?.getUserMedia){status.textContent='इस ब्राउज़र में माइक्रोफोन जाँच उपलब्ध नहीं है।';return;}
+  try{
+    status.textContent='माइक्रोफोन अनुमति माँगी जा रही है…';
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    stream.getTracks().forEach(track=>track.stop());
+    status.textContent='माइक्रोफोन उपलब्ध है। यह केवल अनुमति जाँच थी—आवाज़ रिकॉर्ड/सेव नहीं हुई और Voice Fingerprint अभी सक्रिय नहीं है।';
+  }catch(e){status.textContent='माइक्रोफोन अनुमति नहीं मिली: '+(e.message||'अनुमति जाँचें');}
+};
+$('voiceSecurityInfo').onclick=()=>{
+  alert('Voice Fingerprint और Voice Guardian को वास्तविक सुरक्षा के रूप में चालू करने के लिए Cloudflare Worker पर speaker-verification और anti-spoofing मॉडल/API, सुरक्षित enrollment, और server-side checks जोड़ने होंगे। तब तक OTP, PIN और Firebase लॉगिन ही सुरक्षा हैं।');
+};
 $('syncNow').onclick=sync;
 
 $('export').onclick=()=>{
