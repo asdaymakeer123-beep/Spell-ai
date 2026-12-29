@@ -370,7 +370,7 @@ async function send(){
     };
     const res=await fetch(AI_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(context)});
     const body=await res.json();
-    if(!res.ok) throw new Error(body.error||'AI सेवा से जवाब नहीं मिला।');
+    if(!res.ok) throw new Error((body.error||'AI सेवा से जवाब नहीं मिला।') + (body.detail ? ' | विवरण: ' + body.detail : '') + (body.firebaseStatus ? ' | HTTP: ' + body.firebaseStatus : ''));
     const answer=String(body.answer||'जवाब खाली मिला।');
     $('aiWait')?.remove(); addChat('spell',answer); speak(answer);
     chatHistory.push({role:'user',content:q},{role:'assistant',content:answer});
