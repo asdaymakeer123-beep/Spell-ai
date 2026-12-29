@@ -25,6 +25,8 @@ jobs:
           node -e "JSON.parse(require('fs').readFileSync('firebase.json','utf8'))"
       - name: Check Cloudflare Worker syntax
         run: node --check worker.js
+      - name: Check voice service Python syntax
+        run: python3 -m py_compile voice-service/app.py
       - name: Check inline JavaScript in app pages
         run: |
           python3 - <<'PY'
