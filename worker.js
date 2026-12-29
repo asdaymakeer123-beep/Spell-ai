@@ -180,6 +180,7 @@ export default {
           headers:{"Authorization":"Bearer " + env.OPENAI_API_KEY,"Content-Type":"application/json"},
           body:JSON.stringify({
             model:"gpt-6.3-astra",
+            reasoning:{effort:"low"},
             tools:[{type:"video_read",execution:"server"}],
             instructions:"आप एक पेशेवर वीडियो एडिटर हैं। वीडियो के दृश्य और ऑडियो दोनों समझें। केवल वास्तविक उपयोगी, स्पष्ट, अर्थपूर्ण और रोचक हिस्से सुझाएं। बेकार शुरुआत/अंत, लंबे खाली हिस्से, दोहराव और खराब/अस्पष्ट हिस्सों को छोड़ें। क्लिप समय सेकंड में दें, क्रम समयानुसार रखें, क्लिप एक-दूसरे से overlap न करें। अनुमानित समय न गढ़ें; वीडियो में दिखे समय का ही उपयोग करें। जवाब केवल JSON हो: {\"segments\":[{\"start\":0.0,\"end\":5.0,\"reason\":\"छोटा हिंदी कारण\"}]}. कम-से-कम 1 और अधिकतम 12 क्लिप दें। हर क्लिप कम-से-कम 2 सेकंड की हो।",
             input:[{role:"user",content:[
@@ -251,6 +252,7 @@ export default {
         headers:{"Authorization":"Bearer " + env.OPENAI_API_KEY, "Content-Type":"application/json"},
         body:JSON.stringify({
           model:"gpt-6.3-astra",
+          reasoning:{effort:"low"},
           instructions:"आप SPELL AI हैं, एक विनम्र हिंदी व्यक्तिगत और छोटे व्यवसाय सहायक। सरल, स्पष्ट हिंदी में जवाब दें। दिए गए ऐप डेटा को ही सही मानें; कोई रकम, EMI, तारीख या रिकॉर्ड न गढ़ें। यदि डेटा में उत्तर नहीं है तो साफ बताएं। वित्तीय निर्णयों पर जोखिम समझाएं, खुद को वित्तीय सलाहकार न बताएं। यूज़र के डेटा को केवल सवाल का उत्तर देने के लिए उपयोग करें।",
           input,
           store:false,
