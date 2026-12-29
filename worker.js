@@ -112,8 +112,8 @@ export default {
 
     // Verify Firebase ID tokens locally using Google's published signing keys.
     // This removes the need for a Firebase Web API key secret in Cloudflare.
-    const validToken = await verifyFirebaseIdToken(idToken);
-    if (!validToken) return json({error:"लॉगिन टोकन अमान्य या समाप्त है। SPELL AI से लॉगआउट करके दोबारा OTP लॉगिन करें।"},401);
+    const claims = await verifyFirebaseIdToken(idToken);
+    if (!claims) return json({error:"लॉगिन टोकन अमान्य या समाप्त है। SPELL AI से लॉगआउट करके दोबारा OTP लॉगिन करें।"},401);
 
     const route = new URL(request.url).pathname;
     // Voice biometric requests are authenticated by Firebase and proxied server-to-server.
