@@ -2,18 +2,24 @@ import base64
 import io
 import os
 import sqlite3
-import tempfile
 from contextlib import contextmanager
 
 import numpy as np
 import soundfile as sf
 import torch
-import torch.nn.functional as F
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 from speechbrain.inference.speaker import EncoderClassifier
 
 SERVICE_TOKEN = os.environ["VOICE_SERVICE_TOKEN"]
+try:
+    DB_ENCRYPTION_KEY = base64.b64decode(os.environ["VOICE_DB_ENCRYPTION_KEY"], validate=True)
+    if len(DB_ENCRYPTION_KEY) != 32:
+        raise ValueError("VOICE_DB_ENCRYPTION_KEY must decode to exactly 32 bytes")
+except Exception as exc:
+    raise RuntimeError("Set VOICE_DB_ENCRYPTION_KEY to base64 of 32 random bytes") from exc
+aesgcm = AESGCM(DB_ENCRYPTION_KEY)
 DB_PATH = os.getenv("VOICE_DB_PATH", "/data/voiceprints.sqlite3")
 MODEL_ID = "speechbrain/spkrec-ecapa-voxceleb"
 app = FastAPI(title="SPELL AI Voice Fingerprint Service", docs_url=None, redoc_url=None)
@@ -39,6 +45,18 @@ def db():
         yield con
     finally:
         con.close()
+
+def encrypt_embedding(uid: str, embedding: np.ndarray) -> bytes:
+    nonce = os.urandom(12)
+    ciphertext = aesgcm.encrypt(nonce, embedding.tobytes(), uid.encode("utf-8"))
+    return b"AG1" + nonce + ciphertext
+
+def decrypt_embedding(uid: str, blob: bytes) -> np.ndarray:
+    if not blob.startswith(b"AG1"):
+        return np.frombuffer(blob, dtype="float32").copy()
+    nonce, ciphertext = blob[3:15], blob[15:]
+    plaintext = aesgcm.decrypt(nonce, ciphertext, uid.encode("utf-8"))
+    return np.frombuffer(plaintext, dtype="float32").copy()
 
 def get_embedding(encoded: str) -> np.ndarray:
     try:
@@ -74,7 +92,7 @@ def enroll(req: AudioRequest, x_service_token: str | None = Header(default=None)
             VALUES(?,?,?,CURRENT_TIMESTAMP)
             ON CONFLICT(uid) DO UPDATE SET embedding=excluded.embedding,
             dim=excluded.dim, updated_at=CURRENT_TIMESTAMP""",
-            (req.uid, emb.tobytes(), int(emb.size)))
+            (req.uid, encrypt_embedding(req.uid, emb), int(emb.size)))
         con.commit()
     return {"ok": True, "enrolled": True}
 
@@ -86,7 +104,15 @@ def verify(req: AudioRequest, x_service_token: str | None = Header(default=None)
         row = con.execute("SELECT embedding,dim FROM voiceprints WHERE uid=?", (req.uid,)).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Voiceprint not enrolled")
-    stored = np.frombuffer(row[0], dtype="float32")
+    try:
+        stored = decrypt_embedding(req.uid, row[0])
+        if not row[0].startswith(b"AG1"):
+            with db() as con:
+                con.execute("UPDATE voiceprints SET embedding=? WHERE uid=?",
+                            (encrypt_embedding(req.uid, stored), req.uid))
+                con.commit()
+    except Exception:
+        raise HTTPException(status_code=500, detail="Voiceprint decryption failed; check database encryption key")
     if int(row[1]) != int(probe.size) or stored.size != probe.size:
         raise HTTPException(status_code=409, detail="Voice model changed; enroll again")
     distance = float(1.0 - np.dot(stored, probe) / (np.linalg.norm(stored)*np.linalg.norm(probe) + 1e-9))
