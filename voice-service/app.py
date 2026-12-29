@@ -36,7 +36,9 @@ def authorize(token: str | None):
 @contextmanager
 def db():
     os.makedirs(os.path.dirname(DB_PATH) or ".", exist_ok=True)
-    con = sqlite3.connect(DB_PATH)
+    con = sqlite3.connect(DB_PATH, timeout=15)
+    con.execute("PRAGMA busy_timeout=15000")
+    con.execute("PRAGMA journal_mode=WAL")
     try:
         con.execute("""CREATE TABLE IF NOT EXISTS voiceprints (
             uid TEXT PRIMARY KEY, embedding BLOB NOT NULL, dim INTEGER NOT NULL,
@@ -64,13 +66,23 @@ def get_embedding(encoded: str) -> np.ndarray:
         if len(raw) > 8 * 1024 * 1024:
             raise ValueError("audio too large")
         audio, sr = sf.read(io.BytesIO(raw), dtype="float32", always_2d=True)
+        if sr < 8000 or sr > 48000:
+            raise ValueError("sample rate must be between 8 kHz and 48 kHz")
+        if audio.shape[1] > 2:
+            raise ValueError("audio must be mono or stereo")
+        if not np.isfinite(audio).all():
+            raise ValueError("audio contains invalid samples")
         audio = audio.mean(axis=1)
+        duration = len(audio) / float(sr)
+        if duration < 3 or duration > 20:
+            raise ValueError("audio duration must be 3 to 20 seconds")
+        if float(np.max(np.abs(audio))) < 0.005:
+            raise ValueError("audio is too quiet; record your voice clearly")
         if sr != 16000:
             import scipy.signal
             n = int(len(audio) * 16000 / sr)
             audio = scipy.signal.resample(audio, n).astype("float32")
-        if len(audio) < 16000 * 3 or len(audio) > 16000 * 20:
-            raise ValueError("audio duration must be 3 to 20 seconds")
+        audio = np.ascontiguousarray(audio, dtype=np.float32)
         signal = torch.from_numpy(audio).unsqueeze(0)
         with torch.no_grad():
             emb = encoder.encode_batch(signal).squeeze().cpu().numpy().astype("float32")
@@ -115,7 +127,11 @@ def verify(req: AudioRequest, x_service_token: str | None = Header(default=None)
         raise HTTPException(status_code=500, detail="Voiceprint decryption failed; check database encryption key")
     if int(row[1]) != int(probe.size) or stored.size != probe.size:
         raise HTTPException(status_code=409, detail="Voice model changed; enroll again")
-    distance = float(1.0 - np.dot(stored, probe) / (np.linalg.norm(stored)*np.linalg.norm(probe) + 1e-9))
+    stored_norm = float(np.linalg.norm(stored))
+    probe_norm = float(np.linalg.norm(probe))
+    if not np.isfinite(stored).all() or stored_norm < 1e-8 or probe_norm < 1e-8:
+        raise HTTPException(status_code=500, detail="Stored voiceprint is invalid")
+    distance = float(1.0 - np.dot(stored, probe) / (stored_norm * probe_norm))
     # Conservative initial threshold; must be calibrated on real user/device samples.
     verified = distance <= 0.25
     return {"ok": True, "verified": verified, "distance": round(distance, 4),
