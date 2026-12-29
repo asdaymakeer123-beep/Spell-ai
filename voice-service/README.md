@@ -5,9 +5,11 @@ This service implements speaker matching only using the Apache-2.0 SpeechBrain E
 ## Required deployment
 - Deploy this container on a server with a persistent mounted volume at /data.
 - Set a long random `VOICE_SERVICE_TOKEN` secret.
+- Set `VOICE_DB_ENCRYPTION_KEY` to base64 of 32 cryptographically random bytes (generate with `openssl rand -base64 32`). The service refuses to start without it.
 - Keep the service private; only the Cloudflare Worker should reach it.
 - Set `VOICE_DB_PATH=/data/voiceprints.sqlite3`.
 - Use HTTPS and persistent backups. Do not expose /enroll or /verify publicly.
+- Voiceprint embeddings are encrypted at rest with AES-256-GCM; keep the encryption key backed up separately. Losing it makes existing voiceprints unreadable.
 
 ## API
 POST /enroll and POST /verify accept JSON {uid, audio_base64}; both require X-Service-Token.
