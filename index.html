@@ -302,21 +302,26 @@ function localSave(){
   if(user && cloudReady) queueCloudSave();
 }
 function queueCloudSave(){
+  // Capture the owner at enqueue time: never send one account's queued data
+  // to another account if the user changes login before the queue runs.
+  const targetUid = user && user.uid;
+  const targetPhone = user && user.phoneNumber;
+  if(!targetUid) return Promise.resolve();
   const snapshot = JSON.stringify(data);
   const changeTime = lastLocalChangeAt;
   saveQueue = saveQueue.then(async () => {
-    if(!user || !cloudReady) return;
+    if(!user || user.uid !== targetUid || !cloudReady) return;
     try {
-      await setDoc(doc(db,'spellUsers',user.uid), {
-        phone:user.phoneNumber,
+      await setDoc(doc(db,'spellUsers',targetUid), {
+        phone:targetPhone,
         appData:JSON.parse(snapshot),
         updatedAt:changeTime
       });
-      if(changeTime === lastLocalChangeAt) {
+      if(user && user.uid === targetUid && changeTime === lastLocalChangeAt) {
         $('syncInfo').textContent = 'डेटा Cloud में सेव हो गया।';
       }
     } catch(e) {
-      $('syncInfo').textContent = 'Cloud सेव नहीं हुआ: ' + e.message;
+      if(user && user.uid === targetUid) $('syncInfo').textContent = 'Cloud सेव नहीं हुआ: ' + e.message;
     }
   });
   return saveQueue;
@@ -435,12 +440,15 @@ if(SR){
 }
 
 async function loadCloud(){
-  if(!user) return;
+  const targetUser = user;
+  if(!targetUser) return;
   cloudReady=false;
   let needsUpload=false;
   try{
-    const ref=doc(db,'spellUsers',user.uid);
+    const ref=doc(db,'spellUsers',targetUser.uid);
     const snap=await getDoc(ref);
+    // A slow response from a previous login must not alter the new session.
+    if(!user || user.uid !== targetUser.uid) return;
     if(snap.exists()){
       const cloud=snap.data();
       if(validData(cloud.appData)){
@@ -459,11 +467,12 @@ async function loadCloud(){
       }
     } else {
       await setDoc(ref,{
-        phone:user.phoneNumber,
+        phone:targetUser.phoneNumber,
         appData:data,
         updatedAt:Math.max(Date.now(),lastLocalChangeAt)
       });
     }
+    if(!user || user.uid !== targetUser.uid) return;
     // जरूरी: queueCloudSave() cloudReady=true होने के बाद ही चलना चाहिए।
     cloudReady=true;
     if(needsUpload){
@@ -472,15 +481,18 @@ async function loadCloud(){
       $('syncInfo').textContent='Cloud कनेक्ट है। बदलाव अपने-आप सेव होंगे।';
     }
   }catch(e){
-    cloudReady=false;
-    $('syncInfo').textContent='Cloud Load Error: '+e.message;
+    if(user && user.uid === targetUser.uid){
+      cloudReady=false;
+      $('syncInfo').textContent='Cloud Load Error: '+e.message;
+    }
   }
 }
 function watchCloud(){
   if(!user) return;
+  const targetUid=user.uid;
   if(unsubscribe){unsubscribe();unsubscribe=null;}
-  unsubscribe=onSnapshot(doc(db,'spellUsers',user.uid),snap=>{
-    if(!snap.exists()) return;
+  unsubscribe=onSnapshot(doc(db,'spellUsers',targetUid),snap=>{
+    if(!user || user.uid !== targetUid || !snap.exists()) return;
     const cloud=snap.data();
     if(!validData(cloud.appData)) return;
     cloud.appData=normalizeData(cloud.appData);
