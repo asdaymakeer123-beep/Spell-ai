@@ -153,7 +153,7 @@ footer{border-top:1px solid var(--line);background:#061321!important;padding:18p
 
 <section class="card wide hidden" id="voiceSecurityCard">
 <h2>🛡️ Voice Guardian + Voice Fingerprint</h2>
-<p class="muted">अतिरिक्त पहचान मॉड्यूल — OTP, PIN और Firebase लॉगिन के साथ। Voice anti-spoofing सत्यापित होने तक यह अकेली या मुख्य लॉगिन सुरक्षा नहीं है।</p>
+<p class="muted">अतिरिक्त पहचान मॉड्यूल — Firebase OTP लॉगिन के साथ। Voice anti-spoofing सत्यापित होने तक यह अकेली या मुख्य लॉगिन सुरक्षा नहीं है।</p>
 <div class="grid">
 <div class="stat"><small>Voice Fingerprint</small><b id="voicePrintState" style="font-size:16px">मॉडल कनेक्शन बाकी</b><small>असली speaker-verification सेवा जुड़ने तक पहचान सक्रिय नहीं होगी।</small></div>
 <div class="stat"><small>Voice Guardian</small><b id="voiceGuardianState" style="font-size:16px">सेटअप बाकी</b><small>संदिग्ध/क्लोन आवाज़ पहचान सर्वर सत्यापन के बाद ही उपलब्ध होगी।</small></div>
@@ -163,7 +163,7 @@ footer{border-top:1px solid var(--line);background:#061321!important;padding:18p
 <button id="voiceVerify" type="button">🔐 आवाज़ सत्यापित करें</button>
 <button id="voiceSecurityInfo" type="button">सुरक्षा स्थिति</button>
 </div>
-<div class="status" id="voiceSecurityStatus">5 सेकंड की WAV रिकॉर्डिंग से speaker-match जाँच उपलब्ध होगी। यह anti-spoofing/liveness नहीं है; संवेदनशील कामों के लिए OTP/PIN अभी भी आवश्यक हैं।</div>
+<div class="status" id="voiceSecurityStatus">5 सेकंड की WAV रिकॉर्डिंग से speaker-match जाँच उपलब्ध होगी। यह anti-spoofing/liveness नहीं है; यह OTP लॉगिन का विकल्प नहीं है; OTP लॉगिन चालू रखें।</div>
 </section>
 <section class="card wide hidden" id="syncCard">
 <h2>☁️ Cloud Sync और बैकअप</h2>
@@ -551,9 +551,9 @@ async function voiceRequest(mode){
     if(!response.ok)throw new Error(result.error||result.detail||'Voice service error');
     if(mode==='enroll'){
       $('voicePrintState').textContent='Voiceprint सेव हुआ (प्रोटोटाइप)';
-      status.textContent='Voice Fingerprint enrollment सेव हुआ। यह speaker match है, anti-spoofing नहीं। OTP/PIN चालू रखें।';
+      status.textContent='Voice Fingerprint enrollment सेव हुआ। यह speaker match है, anti-spoofing नहीं। Firebase OTP लॉगिन चालू रखें।';
     }else{
-      status.textContent=result.verified?'आवाज़ का speaker match मिला। फिर भी liveness/anti-spoofing जाँचा नहीं गया—OTP/PIN आवश्यक हैं।':'आवाज़ का मिलान नहीं हुआ। OTP/PIN से ही आगे बढ़ें।';
+      status.textContent=result.verified?'आवाज़ का speaker match मिला। फिर भी liveness/anti-spoofing जाँचा नहीं गया—Firebase OTP लॉगिन आवश्यक है।':'आवाज़ का मिलान नहीं हुआ। Firebase OTP लॉगिन से ही आगे बढ़ें।';
       $('voicePrintState').textContent=result.verified?'मिलान मिला':'मिलान नहीं मिला';
     }
   }catch(e){status.textContent='Voice जाँच विफल: '+e.message;}
@@ -561,7 +561,7 @@ async function voiceRequest(mode){
 }
 $('voiceEnroll').onclick=()=>voiceRequest('enroll');
 $('voiceVerify').onclick=()=>voiceRequest('verify');
-$('voiceSecurityInfo').onclick=()=>alert('यह SpeechBrain ECAPA speaker-verification प्रोटोटाइप है। यह आवाज़ के मालिक का मिलान करता है, लेकिन रिकॉर्डेड/क्लोन आवाज़ से सुरक्षा (anti-spoofing/liveness) अभी लागू नहीं है। इसे अकेला या मुख्य लॉगिन factor न मानें; OTP/PIN/Firebase सक्रिय रखें।');
+$('voiceSecurityInfo').onclick=()=>alert('यह SpeechBrain ECAPA speaker-verification प्रोटोटाइप है। यह आवाज़ के मालिक का मिलान करता है, लेकिन रिकॉर्डेड/क्लोन आवाज़ से सुरक्षा (anti-spoofing/liveness) अभी लागू नहीं है। इसे अकेला या मुख्य लॉगिन factor न मानें; Firebase OTP लॉगिन सक्रिय रखें।');
 $('syncNow').onclick=sync;
 
 $('export').onclick=()=>{
