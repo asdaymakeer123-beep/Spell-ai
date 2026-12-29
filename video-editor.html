@@ -80,11 +80,13 @@ const firebaseApp = initializeApp(firebaseConfig);
 const auth = getAuth(firebaseApp);
 const AI_WORKER_URL = "https://spell-ai-chat.asdayma-keer123.workers.dev";
 let currentUser = null;
-let authResolved;
-const authReady = new Promise(resolve => { authResolved = resolve; });
+let authReadyResolve;
+const authReady = new Promise(resolve => { authReadyResolve = resolve; });
 onAuthStateChanged(auth, user => {
   currentUser = user;
-  if (authResolved) { authResolved(user); authResolved = null; }
+  // Resolve only when Firebase has restored the initial session. Keep listening
+  // afterward so a login performed while this editor is open is recognized.
+  if (authReadyResolve) { authReadyResolve(); authReadyResolve = null; }
 });
 const $=id=>document.getElementById(id),video=$('video'),canvas=$('canvas'),ctx=canvas.getContext('2d');
 let objectUrl='',outputUrl='',clips=[],busy=false,raf=0;
@@ -114,8 +116,9 @@ $('aiAnalyze').onclick=async()=>{
  $('aiAnalyze').disabled=true;
  status('aiStatus','SPELL अकाउंट की जाँच हो रही है…');
  try{
-  const signedIn=await authReady;
-  if(!signedIn){status('aiStatus','पहले SPELL AI होम पेज पर मोबाइल OTP से लॉगिन करें, फिर वीडियो एडिटर खोलें।');return}
+  await authReady;
+  const signedIn=currentUser;
+  if(!signedIn){status('aiStatus','पहले SPELL AI होम पेज पर मोबाइल OTP से लॉगिन करें। लॉगिन के बाद इसी पेज पर फिर AI विश्लेषण दबाएँ।');return}
   const token=await signedIn.getIdToken();
   const form=new FormData();
   form.append('video',f,f.name);
