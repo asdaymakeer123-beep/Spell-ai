@@ -203,13 +203,24 @@ export default {
         let parsed;
         try { parsed = JSON.parse(outputText); }
         catch { return json({error:"AI का क्लिप परिणाम पढ़ा नहीं जा सका।"},502); }
-        const segments = Array.isArray(parsed.segments) ? parsed.segments.slice(0,12).map(item => ({
+        const proposed = Array.isArray(parsed.segments) ? parsed.segments.map(item => ({
           start:Number(item.start),
           end:Number(item.end),
           reason:String(item.reason || "").slice(0,180)
-        })).filter(item => Number.isFinite(item.start) && Number.isFinite(item.end) && item.start >= 0 && item.end-item.start >= 2) : [];
+        })).filter(item =>
+          Number.isFinite(item.start) && Number.isFinite(item.end) &&
+          item.start >= 0 && item.end > item.start &&
+          item.end-item.start >= 2 && item.end-item.start <= 180
+        ).sort((a,b)=>a.start-b.start) : [];
+        // Reject overlapping or excessive suggestions before returning them to the editor.
+        const segments = [];
+        for (const item of proposed) {
+          if (segments.length >= 12) break;
+          const previous = segments[segments.length-1];
+          if (previous && item.start < previous.end) continue;
+          segments.push(item);
+        }
         if (!segments.length) return json({error:"वीडियो में उपयोगी कट नहीं मिले।"},422);
-        segments.sort((a,b)=>a.start-b.start);
         return json({segments});
       } catch {
         return json({error:"AI वीडियो विश्लेषण सेवा से संपर्क नहीं हो पाया।"},502);
