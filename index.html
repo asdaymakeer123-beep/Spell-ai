@@ -140,11 +140,15 @@ footer{border-top:1px solid var(--line);background:#061321!important;padding:18p
 <label>मोबाइल नंबर</label><input id="customerPhone" type="tel" placeholder="मोबाइल नंबर">
 <label>पता / विवरण</label><input id="customerAddress" placeholder="पता">
 <button class="primary" id="addCustomer" style="width:100%">ग्राहक सेव करें</button>
+<label for="customerSearch">ग्राहक खोजें</label>
+<input id="customerSearch" type="search" placeholder="नाम, मोबाइल या पता लिखें" style="width:100%">
+<div id="customerSearchCount" class="muted" style="font-size:12px;margin-top:6px"></div>
 <div id="customers" style="margin-top:10px"></div>
 </section>
 <section class="card hidden" id="billingCard">
 <h2>🧾 बिल / रसीद</h2>
-<label>ग्राहक का नाम</label><input id="billCustomer" placeholder="ग्राहक का नाम">
+<label>ग्राहक का नाम</label><input id="billCustomer" list="billCustomerSuggestions" placeholder="ग्राहक का नाम">
+<datalist id="billCustomerSuggestions"></datalist>
 <label>सेवा / सामान</label><input id="billDescription" placeholder="जैसे PAN आवेदन">
 <label>रकम (₹)</label><input id="billAmount" type="number" min="0" placeholder="500">
 <button class="primary" id="createBill" style="width:100%">बिल सेव करें</button>
@@ -297,9 +301,19 @@ function render(){
     `<div class="stat" style="margin:6px 0"><b>${esc(x.name)}</b>${money(x.amount)} × ${Number(x.months)} किस्तें <button data-loan="${i}" style="float:right;padding:4px">हटाएँ</button></div>`
   ).join('') || '<span class="muted">कोई EMI नहीं।</span>';
 
-  $('customers').innerHTML = data.customers.map((x,i) =>
-    `<div class="stat" style="margin:6px 0"><b>${esc(x.name)}</b><div>${esc(x.phone||'')}</div><small>${esc(x.address||'')}</small> <button data-customer="${i}" style="float:right;padding:4px">हटाएँ</button></div>`
-  ).join('') || '<span class="muted">कोई ग्राहक सेव नहीं है।</span>';
+  const customerQuery = ($('customerSearch')?.value || '').trim().toLocaleLowerCase('hi');
+  const matchingCustomers = data.customers.map((x,i)=>({x,i})).filter(({x}) =>
+    [x.name,x.phone,x.address].some(value => String(value||'').toLocaleLowerCase('hi').includes(customerQuery))
+  );
+  $('customerSearchCount').textContent = customerQuery
+    ? matchingCustomers.length + ' / ' + data.customers.length + ' ग्राहक मिले'
+    : 'कुल ' + data.customers.length + ' ग्राहक';
+  $('customers').innerHTML = matchingCustomers.map(({x,i}) =>
+    `<div class="stat" style="margin:6px 0"><b>${esc(x.name)}</b><div>${esc(x.phone||'')}</div><small>${esc(x.address||'')}</small> <button data-use-customer="${i}" style="float:right;padding:4px">बिल में चुनें</button><button data-customer="${i}" style="float:right;padding:4px;margin-right:5px">हटाएँ</button></div>`
+  ).join('') || (data.customers.length ? '<span class="muted">इस खोज से कोई ग्राहक नहीं मिला।</span>' : '<span class="muted">कोई ग्राहक सेव नहीं है।</span>');
+  $('billCustomerSuggestions').innerHTML = data.customers.map(x =>
+    '<option value="' + esc(x.name) + '">' + esc(x.phone||'') + '</option>'
+  ).join('');
 
   $('bills').innerHTML = data.bills.slice().reverse().map((x,i) =>
     `<div class="stat" style="margin:6px 0"><b>${esc(x.customer)}</b><div>${esc(x.description)} · ${money(x.amount)}</div><small>${esc(x.date)} · बिल #${esc(x.number)}</small> <button data-print="${esc(x.number)}" style="float:right;padding:4px">प्रिंट</button></div>`
@@ -313,7 +327,15 @@ function render(){
     data.loans.splice(Number(b.dataset.loan),1); localSave();
   });
   document.querySelectorAll('[data-customer]').forEach(b => b.onclick = () => {
+    if(!confirm('इस ग्राहक का रिकॉर्ड हटाएँ?')) return;
     data.customers.splice(Number(b.dataset.customer),1); localSave();
+  });
+  document.querySelectorAll('[data-use-customer]').forEach(b => b.onclick = () => {
+    const customer = data.customers[Number(b.dataset.useCustomer)];
+    if(!customer) return;
+    $('billCustomer').value = customer.name;
+    $('billDescription').focus();
+    $('billingCard').scrollIntoView({behavior:'smooth',block:'center'});
   });
   document.querySelectorAll('[data-print]').forEach(b => b.onclick = () => {
     const bill=data.bills.find(x=>String(x.number)===b.dataset.print); if(!bill) return;
@@ -391,6 +413,7 @@ function addEntry(type){
   data.entries.push({type,amount,note,date:today()});
   $('amount').value=''; $('note').value=''; localSave();
 }
+$('customerSearch').addEventListener('input', render);
 $('addCustomer').onclick = () => {
   const name=$('customerName').value.trim(), phone=$('customerPhone').value.trim(), address=$('customerAddress').value.trim();
   if(!name) return alert('ग्राहक का नाम भरें।');
