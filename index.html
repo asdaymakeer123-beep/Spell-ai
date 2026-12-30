@@ -446,14 +446,20 @@ async function send(){
   const wait=document.createElement('div'); wait.className='msg spell'; wait.textContent='SPELL जवाब तैयार कर रहा है…'; wait.id='aiWait'; $('chat').appendChild(wait);
   try{
     if(!auth.currentUser) throw new Error('पहले लॉगिन करें।');
-    const token=await auth.currentUser.getIdToken();
     const context={
       question:q,
       history:chatHistory.slice(-10),
       appData:{loans:data.loans,entries:data.entries.slice(-30),reminders:data.reminders,customers:data.customers.slice(-20),bills:data.bills.slice(-20)}
     };
-    const res=await fetch(AI_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(context)});
-    const body=await res.json();
+    const requestAI=async forceRefresh=>{
+      const token=await auth.currentUser.getIdToken(forceRefresh);
+      return fetch(AI_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(context)});
+    };
+    // A token can expire while the app remains open. Refresh once before showing an auth error.
+    let res=await requestAI(false);
+    if(res.status===401) res=await requestAI(true);
+    let body;
+    try{body=await res.json();}catch{body={error:'AI सर्वर से सही JSON जवाब नहीं मिला।'};}
     if(!res.ok) throw new Error((body.error||'AI सेवा से जवाब नहीं मिला।') + (body.detail ? ' | विवरण: ' + body.detail : '') + (body.firebaseStatus ? ' | HTTP: ' + body.firebaseStatus : ''));
     const answer=String(body.answer||'जवाब खाली मिला।');
     $('aiWait')?.remove(); addChat('spell',answer); speak(answer);
