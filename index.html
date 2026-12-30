@@ -318,7 +318,26 @@ function render(){
   document.querySelectorAll('[data-print]').forEach(b => b.onclick = () => {
     const bill=data.bills.find(x=>String(x.number)===b.dataset.print); if(!bill) return;
     const w=window.open('','_blank'); if(!w) return alert('प्रिंट पॉपअप की अनुमति दें।');
-    w.document.write('<html lang="hi"><meta charset="utf-8"><title>बिल</title><body style="font-family:Arial;padding:24px"><h2>दायमा जी ऑनलाइन सर्विसेज</h2><hr><h3>बिल / रसीद</h3><p>बिल नंबर: '+esc(bill.number)+'</p><p>तारीख: '+esc(bill.date)+'</p><p>ग्राहक: '+esc(bill.customer)+'</p><p>सेवा: '+esc(bill.description)+'</p><h2>कुल: '+money(bill.amount)+'</h2><p>धन्यवाद!</p><script>window.onload=()=>window.print()<\/script></body></html>');
+    w.document.write('<html lang="hi"><meta charset="utf-8"><title>बिल</title><body style="font-family:Arial;padding:24px"><h2>दायमा जी ऑनलाइन सर्विसेज</h2><hr><h3>बिल / रसीद</h3><p>बिल नंबर: '+esc(bill.number)+'</p><p>तारीख: '+esc(bill.date)+'</p><p>ग्राहक: '+esc(bill.customer)+'</p><p>सेवा: '+esc(bill.description)+'</p><h2>कुल: '+money(bill.amount)+'</h2><p>धन्यवाद!</p><script>window.onload=()=>window.print()<\/script>
+<script>
+/* Mobile-friendly navigation: protected modules send signed-out users to login. */
+document.querySelectorAll('.hub-tile[href^="#"]').forEach(tile => {
+  tile.addEventListener('click', event => {
+    const target = document.querySelector(tile.getAttribute('href'));
+    if (target && target.classList.contains('hidden')) {
+      event.preventDefault();
+      const authCard = document.getElementById('authCard');
+      const phone = document.getElementById('phone');
+      const status = document.getElementById('authStatus');
+      if (authCard) authCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (status) status.textContent = 'इस मॉड्यूल को खोलने के लिए पहले SPELL AI में लॉगिन करें।';
+      if (phone) setTimeout(() => phone.focus({ preventScroll: true }), 350);
+    }
+  });
+});
+</script>
+
+</body></html>');
     w.document.close();
   });
   document.querySelectorAll('[data-rem]').forEach(b => b.onclick = () => {
