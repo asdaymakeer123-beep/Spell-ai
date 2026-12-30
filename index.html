@@ -615,14 +615,24 @@ $('importBtn').onclick=()=>$('file').click();
 $('file').onchange=async e=>{
   const file=e.target.files && e.target.files[0]; if(!file) return;
   try{
+    // Protect the app from oversized or malformed backup files before parsing.
+    if(file.size > 5 * 1024 * 1024) throw new Error('बैकअप 5 MB से बड़ा है।');
     const imported=JSON.parse(await file.text());
     const normalized=normalizeData(imported);
     if(!normalized) throw new Error('अमान्य डेटा');
-    data=normalized; localSave();
+    const counts=[normalized.entries.length,normalized.loans.length,normalized.reminders.length,
+      normalized.customers.length,normalized.bills.length];
+    if(counts.some(count=>count>10000)) throw new Error('बैकअप में बहुत अधिक रिकॉर्ड हैं।');
+    if(!confirm('मौजूदा SPELL डेटा की जगह इस बैकअप का डेटा आएगा। पहले वर्तमान डेटा का बैकअप डाउनलोड कर लें। क्या जारी रखें?')) return;
+    data=normalized;
+    localSave();
     if(user && cloudReady) await queueCloudSave();
-    alert('बैकअप इम्पोर्ट हुआ।');
-  }catch{alert('गलत बैकअप फाइल।');}
-  e.target.value='';
+    alert('बैकअप इम्पोर्ट हुआ और उपलब्ध होने पर Cloud में सेव कर दिया गया।');
+  }catch(error){
+    alert('बैकअप इम्पोर्ट नहीं हुआ: '+(error.message||'फाइल का प्रारूप सही नहीं है।'));
+  }finally{
+    e.target.value='';
+  }
 };
 
 async function firebaseInit(){
