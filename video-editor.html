@@ -131,12 +131,18 @@ $('aiAnalyze').onclick=async()=>{
   });
   const result=await response.json();
   if(!response.ok)throw new Error(result.error||'AI विश्लेषण विफल हुआ।');
-  const duration=Number.isFinite(video.duration)?video.duration:Infinity;
-  const suggestions=(Array.isArray(result.segments)?result.segments:[])
-   .map(x=>({s:clamp(Number(x.start),0,duration),e:clamp(Number(x.end),0,duration),reason:String(x.reason||'AI highlight')}))
-   .filter(x=>Number.isFinite(x.s)&&Number.isFinite(x.e)&&x.e-x.s>=2)
+  const duration=Number(video.duration);
+  if(!Number.isFinite(duration)||duration<=0)throw new Error('वीडियो की अवधि पढ़ी नहीं जा सकी।');
+  const rawSegments=Array.isArray(result.segments)?result.segments:[];
+  const suggestions=rawSegments
+   .map(x=>({s:Number(x.start),e:Number(x.end),reason:String(x.reason||'AI highlight').slice(0,180)}))
+   .filter(x=>Number.isFinite(x.s)&&Number.isFinite(x.e)&&x.s>=0&&x.e<=duration&&x.e-x.s>=2)
    .sort((a,b)=>a.s-b.s);
   if(!suggestions.length)throw new Error('AI ने उपयोगी क्लिप नहीं सुझाईं।');
+  if(suggestions.length>12)throw new Error('AI ने बहुत अधिक क्लिप लौटाईं। कृपया दोबारा विश्लेषण करें।');
+  for(let i=1;i<suggestions.length;i++){
+   if(suggestions[i].s<suggestions[i-1].e)throw new Error('AI के कट आपस में ओवरलैप कर रहे हैं। दोबारा विश्लेषण करें।');
+  }
   clips=suggestions.map(x=>({s:x.s,e:x.e}));
   showClips();
   status('aiStatus','AI ने '+clips.length+' उपयोगी क्लिप सुझाईं। '+suggestions.map((x,i)=>(i+1)+'. '+x.s.toFixed(1)+'–'+x.e.toFixed(1)+' सेकंड: '+x.reason).join(' | '));
@@ -172,6 +178,8 @@ $('smartCut').onclick=async()=>{
 };
 $('export').onclick=async()=>{
  if(!video.src||!video.duration)return alert('पहले वीडियो चुनें।');if(!clips.length)return alert('पहले क्लिप जोड़ें या स्मार्ट कट बनाएं।');
+ const duration=Number(video.duration);
+ if(clips.some(c=>!Number.isFinite(c.s)||!Number.isFinite(c.e)||c.s<0||c.e>duration||c.e-c.s<.25))return alert('कट सूची में अमान्य समय है। कट हटाकर दोबारा जोड़ें।');
  if(!window.MediaRecorder||!canvas.captureStream)return alert('इस ब्राउज़र में वीडियो एक्सपोर्ट सपोर्ट नहीं है। नया Chrome इस्तेमाल करें।');
  if(busy)return;const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));if(!mime)return alert('WebM रिकॉर्डिंग इस ब्राउज़र में उपलब्ध नहीं है।');
  busy=true;$('export').disabled=true;$('download').classList.add('hidden');$('resultPanel').classList.add('hidden');if(outputUrl){URL.revokeObjectURL(outputUrl);outputUrl=''}status('exportInfo','वीडियो रेंडर शुरू हो रहा है… टैब खुला रखें।');
