@@ -96,7 +96,16 @@ function showClips(){
  $('clipCount').textContent=clips.length+' क्लिप';
  $('clips').innerHTML='';
  if(!clips.length){$('clips').innerHTML='<p class="muted">अभी कोई क्लिप नहीं।</p>';return}
- clips.forEach((c,i)=>{const d=document.createElement('div');d.className='clip';const span=document.createElement('span');span.textContent=(i+1)+'. '+c.s.toFixed(1)+'s – '+c.e.toFixed(1)+'s  ('+(c.e-c.s).toFixed(1)+'s)';const b=document.createElement('button');b.textContent='हटाएँ';b.onclick=()=>{clips.splice(i,1);showClips()};d.append(span,b);$('clips').append(d)});
+ clips.forEach((c,i)=>{
+  const d=document.createElement('div');d.className='clip';
+  const span=document.createElement('span');span.textContent=(i+1)+'. '+c.s.toFixed(1)+'s – '+c.e.toFixed(1)+'s  ('+(c.e-c.s).toFixed(1)+'s)';
+  const actions=document.createElement('div');actions.className='row';actions.style.flex='0 0 auto';
+  const preview=document.createElement('button');preview.textContent='▶';preview.title='इस क्लिप का प्रीव्यू';preview.onclick=async()=>{video.currentTime=c.s;await video.play()};
+  const up=document.createElement('button');up.textContent='↑';up.title='ऊपर करें';up.disabled=i===0;up.onclick=()=>{[clips[i-1],clips[i]]=[clips[i],clips[i-1]];showClips()};
+  const down=document.createElement('button');down.textContent='↓';down.title='नीचे करें';down.disabled=i===clips.length-1;down.onclick=()=>{[clips[i+1],clips[i]]=[clips[i],clips[i+1]];showClips()};
+  const b=document.createElement('button');b.textContent='हटाएँ';b.onclick=()=>{clips.splice(i,1);showClips()};
+  actions.append(preview,up,down,b);d.append(span,actions);$('clips').append(d)
+ });
 }
 $('file').onchange=e=>{
  const f=e.target.files&&e.target.files[0];if(!f)return;
