@@ -266,6 +266,15 @@ function restoreLocalForUser(uid){
 }
 
 function setStatus(t){ $('authStatus').textContent = t; }
+function firebaseErrorMessage(e){
+  const code=String(e?.code||'');
+  if(code==='auth/api-key-not-valid' || /API key not valid/i.test(String(e?.message||''))){
+    return 'Firebase Web API Key Google द्वारा स्वीकार नहीं की गई। मौजूदा key को बदले बिना Firebase Console > Project settings > General में Web App config और Google Cloud > APIs & Services > Credentials में key की restrictions जाँचें। Identity Toolkit API प्रतिबंधित न हो और GitHub Pages domain अधिकृत हो।';
+  }
+  if(code==='auth/unauthorized-domain') return 'यह वेबसाइट Firebase Authentication के Authorized domains में जोड़ें।';
+  if(code==='auth/operation-not-allowed') return 'Firebase Console में Authentication > Sign-in method में यह लॉगिन तरीका चालू करें।';
+  return code||e?.message||'अज्ञात Firebase त्रुटि';
+}
 function showApp(on){
   ['appCard','businessCard','financeCard','reminderCard','customerCard','billingCard','syncCard','voiceSecurityCard']
     .forEach(id => $(id).classList.toggle('hidden', !on));
@@ -674,7 +683,7 @@ $('sendOtp').onclick=async()=>{
     $('otpArea').classList.remove('hidden');
     setStatus('OTP भेज दिया गया है। SMS देखें।');
   }catch(e){
-    setStatus('OTP भेजने में समस्या: '+e.message);
+    setStatus('OTP भेजने में समस्या: '+firebaseErrorMessage(e));
     if(recaptcha){try{recaptcha.clear();}catch{} recaptcha=null;}
   }
 };
@@ -708,7 +717,7 @@ $('googleLogin').onclick=async()=>{
     }else if(e.code==='auth/credential-already-in-use'){
       setStatus('यह Google अकाउंट किसी दूसरे SPELL UID से जुड़ा है। पुराने डेटा को मिलाए बिना आगे न बढ़ें।');
     }else{
-      setStatus('Google लॉगिन समस्या: '+(e.code||e.message));
+      setStatus('Google लॉगिन समस्या: '+firebaseErrorMessage(e));
     }
   }
 };
