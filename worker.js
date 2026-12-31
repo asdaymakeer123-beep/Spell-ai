@@ -271,17 +271,31 @@ export default {
         method:"POST",
         headers:{"x-goog-api-key":env.GEMINI_API_KEY, "Content-Type":"application/json"},
         body:JSON.stringify({
-          systemInstruction:{parts:[{text:"आप SPELL AI हैं, एक विनम्र हिंदी व्यक्तिगत और छोटे व्यवसाय सहायक। सरल, स्पष्ट हिंदी में जवाब दें। दिए गए ऐप डेटा को ही सही मानें; कोई रकम, EMI, तारीख या रिकॉर्ड न गढ़ें। यदि डेटा में उत्तर नहीं है तो साफ बताएं। वित्तीय निर्णयों पर जोखिम समझाएं, खुद को वित्तीय सलाहकार न बताएं। यूज़र के डेटा को केवल सवाल का उत्तर देने के लिए उपयोग करें।"}]},
+          systemInstruction:{parts:[{text:"आप SPELL AI हैं, एक विनम्र हिंदी व्यक्तिगत और छोटे व्यवसाय सहायक। सरल, स्पष्ट हिंदी में उत्तर दें। दिए गए ऐप डेटा को ही सही मानें; कोई रकम, EMI, तारीख या रिकॉर्ड न गढ़ें। यदि डेटा में उत्तर नहीं है तो साफ बताएं। वित्तीय निर्णयों पर जोखिम समझाएं, खुद को वित्तीय सलाहकार न बताएं। यूज़र के डेटा को केवल सवाल का उत्तर देने के लिए उपयोग करें। आपका उत्तर हमेशा केवल वैध JSON object हो: {"answer":"यूज़र को दिखाने वाला हिंदी जवाब","action":null}। केवल तब action दें जब यूज़र साफ तौर पर ऐप में रिकॉर्ड दर्ज/सेव करने को कहे और जरूरी जानकारी मौजूद हो। अभी केवल कमाई/खर्च रिकॉर्ड समर्थित हैं। action का रूप {"type":"income" या "expense","amount":सकारात्मक संख्या,"note":"छोटा विवरण"} हो। कमाई के लिए type income, खर्च के लिए expense। रकम या विवरण अस्पष्ट/नदारद हो तो action null रखें और सवाल पूछें। किसी सवाल, उदाहरण, गणना या सलाह को रिकॉर्ड करने का आदेश न समझें। कभी भी बिना पुष्टि के सेव होने का दावा न करें।"}]},
           contents,
-          generationConfig:{maxOutputTokens:700, temperature:0.7}
+          generationConfig:{maxOutputTokens:900, temperature:0.2, responseMimeType:"application/json"}
         })
       });
       const result = await ai.json();
       if (!ai.ok) return json({error:result.error?.message || "Gemini AI सेवा ने अनुरोध स्वीकार नहीं किया।"},502);
-      const answer = (result.candidates?.[0]?.content?.parts || [])
+      const outputText = (result.candidates?.[0]?.content?.parts || [])
         .map(part => part.text || "").join("\n").trim();
-      if (!answer) return json({error:result.promptFeedback?.blockReason || "Gemini से खाली जवाब मिला।"},502);
-      return json({answer});
+      if (!outputText) return json({error:result.promptFeedback?.blockReason || "Gemini से खाली जवाब मिला।"},502);
+      let parsed;
+      try { parsed = JSON.parse(outputText); }
+      catch { return json({error:"Gemini का जवाब पढ़ा नहीं जा सका। कृपया दोबारा पूछें।"},502); }
+      const answer = String(parsed.answer || "").slice(0,5000);
+      let action = null;
+      if (parsed.action && typeof parsed.action === "object") {
+        const type = parsed.action.type;
+        const amount = Number(parsed.action.amount);
+        const note = String(parsed.action.note || "").trim().slice(0,160);
+        if ((type === "income" || type === "expense") && Number.isFinite(amount) && amount > 0 && amount <= 100000000 && note) {
+          action = {type, amount, note};
+        }
+      }
+      if (!answer) return json({error:"Gemini से खाली जवाब मिला।"},502);
+      return json({answer, action});
     } catch {
       return json({error:"Gemini AI सेवा से संपर्क नहीं हो पाया।"},502);
     }
