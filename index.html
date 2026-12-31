@@ -434,6 +434,19 @@ function speak(t){
     const u=new SpeechSynthesisUtterance(t); u.lang='hi-IN'; speechSynthesis.speak(u);
   }
 }
+function fastLocalReply(q){
+  const s=q.toLowerCase();
+  const todayEntries=data.entries.filter(x=>x.date===today());
+  const income=todayEntries.filter(x=>x.type==='income').reduce((a,x)=>a+Number(x.amount||0),0);
+  const expense=todayEntries.filter(x=>x.type==='expense').reduce((a,x)=>a+Number(x.amount||0),0);
+  const asksIncome=/कमाई|आय|income/.test(s), asksExpense=/खर्च|expense/.test(s);
+  if(asksIncome&&asksExpense) return 'आज की कुल कमाई '+money(income)+' है और कुल खर्च '+money(expense)+' है। शुद्ध बचत '+money(income-expense)+' है।';
+  if(asksIncome) return 'आज की कुल कमाई '+money(income)+' है।';
+  if(asksExpense) return 'आज का कुल खर्च '+money(expense)+' है।';
+  if(/\bemi\b|किस्त/.test(s)) return data.loans.length?'कुल मासिक EMI '+money(data.loans.reduce((a,x)=>a+Number(x.amount||0),0))+' है। '+data.loans.map(x=>x.name+' '+money(x.amount)+' ('+x.months+' किस्तें)').join('; '):'अभी EMI दर्ज नहीं है।';
+  if(/रिमाइंडर|reminder/.test(s)) return data.reminders.length?data.reminders.map(x=>x.date+' को '+x.text).join('; '):'कोई रिमाइंडर सेव नहीं है।';
+  return null;
+}
 function reply(q){
   const s=q.toLowerCase();
   if(s.includes('emi') || s.includes('किस्त'))
@@ -461,6 +474,8 @@ async function send(){
   $('prompt').value='';
   addChat('you',q);
   const localAnswer=reply(q);
+  const fastAnswer=fastLocalReply(q);
+  if(fastAnswer!==null){addChat('spell',fastAnswer);speak(fastAnswer);return;}
   if(!AI_ENDPOINT.startsWith('https://') || AI_ENDPOINT.includes('YOUR-WORKER-NAME')){
     addChat('spell',localAnswer+'\n\nAI चैट चालू करने के लिए सुरक्षित सर्वर का URL सेट करना बाकी है।');
     speak(localAnswer); return;
@@ -471,8 +486,8 @@ async function send(){
     if(!auth.currentUser) throw new Error('पहले लॉगिन करें।');
     const context={
       question:q,
-      history:chatHistory.slice(-10),
-      appData:{loans:data.loans,entries:data.entries.slice(-30),reminders:data.reminders,customers:data.customers.slice(-20),bills:data.bills.slice(-20)}
+      history:chatHistory.slice(-4),
+      appData:{loans:data.loans,entries:data.entries.slice(-15),reminders:data.reminders,customers:data.customers.slice(-10),bills:data.bills.slice(-10)}
     };
     const requestAI=async forceRefresh=>{
       const token=await auth.currentUser.getIdToken(forceRefresh);
