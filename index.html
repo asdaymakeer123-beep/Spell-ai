@@ -487,6 +487,31 @@ async function send(){
     const answer=String(body.answer||'जवाब खाली मिला।');
     $('aiWait')?.remove(); addChat('spell',answer); speak(answer);
     chatHistory.push({role:'user',content:q},{role:'assistant',content:answer});
+    const action=body.action;
+    const explicitSaveIntent=/(दर्ज|सेव|सहेज|रिकॉर्ड|लिख दो|जमा करो|add|save|record)/i.test(q);
+    if(explicitSaveIntent && action && (action.type==='income'||action.type==='expense') && Number.isFinite(Number(action.amount)) && Number(action.amount)>0 && String(action.note||'').trim()){
+      const box=document.createElement('div');
+      box.className='msg spell';
+      box.style.cssText='border:1px solid #55dcff;padding:14px;margin-top:10px';
+      const title=document.createElement('strong');
+      title.textContent='रिकॉर्ड सेव करने की पुष्टि';
+      const detail=document.createElement('p');
+      detail.textContent=(action.type==='income'?'कमाई':'खर्च')+' · '+money(Number(action.amount))+' · '+String(action.note).slice(0,160);
+      const controls=document.createElement('div');
+      controls.className='row';
+      const yes=document.createElement('button');
+      yes.className='green'; yes.type='button'; yes.textContent='हाँ, रिकॉर्ड सेव करें';
+      const no=document.createElement('button');
+      no.type='button'; no.textContent='रद्द करें';
+      yes.onclick=()=>{
+        data.entries.push({type:action.type,amount:Number(action.amount),note:String(action.note).trim().slice(0,160),date:today()});
+        localSave();
+        detail.textContent='रिकॉर्ड सेव हो गया: '+(action.type==='income'?'कमाई':'खर्च')+' · '+money(Number(action.amount))+' · '+String(action.note).slice(0,160);
+        controls.remove();
+      };
+      no.onclick=()=>{detail.textContent='रिकॉर्ड सेव नहीं किया गया।';controls.remove();};
+      controls.append(yes,no); box.append(title,detail,controls); $('chat').appendChild(box); $('chat').scrollTop=$('chat').scrollHeight;
+    }
   }catch(e){
     $('aiWait')?.remove(); addChat('spell','AI कनेक्शन में समस्या: '+e.message+'\nबेसिक कमांड: '+localAnswer);
   }finally{
