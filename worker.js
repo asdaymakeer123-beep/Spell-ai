@@ -82,6 +82,7 @@ export default {
         status: "ready",
         configured: {
           openai: Boolean(env.OPENAI_API_KEY),
+          gemini: Boolean(env.GEMINI_API_KEY),
           firebase: true,
           voice: Boolean(env.VOICE_SERVICE_URL && env.VOICE_SERVICE_TOKEN)
         }
@@ -141,9 +142,8 @@ export default {
         return json({error:"Voice service से संपर्क नहीं हो पाया।"},502);
       }
     }
-    if (!env.OPENAI_API_KEY) return json({error:"OPENAI_API_KEY सर्वर secret सेट नहीं है।"},503);
-
     if (route === "/video/analyze") {
+      if (!env.OPENAI_API_KEY) return json({error:"OPENAI_API_KEY सर्वर secret सेट नहीं है।"},503);
       let upload;
       try { upload = await request.formData(); }
       catch { return json({error:"वीडियो अपलोड पढ़ा नहीं जा सका।"},400); }
@@ -239,6 +239,7 @@ export default {
     if (route !== "/chat") {
       return json({error:"यह SPELL AI API route उपलब्ध नहीं है।"},404);
     }
+    if (!env.GEMINI_API_KEY) return json({error:"GEMINI_API_KEY सर्वर secret सेट नहीं है।"},503);
 
     let body;
     try { body = await request.json(); } catch { return json({error:"अनुरोध पढ़ा नहीं जा सका।"},400); }
@@ -261,28 +262,28 @@ export default {
       ...history,
       {role:"user", content:"मेरे SPELL AI ऐप का उपलब्ध डेटा (JSON): " + safeContext + "\n\nमेरा सवाल: " + question}
     ];
+    const contents = input.map(item => ({
+      role: item.role === "assistant" ? "model" : "user",
+      parts: [{text: item.content}]
+    }));
     try {
-      const ai = await fetch("https://api.openai.com/v1/responses", {
+      const ai = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
         method:"POST",
-        headers:{"Authorization":"Bearer " + env.OPENAI_API_KEY, "Content-Type":"application/json"},
+        headers:{"x-goog-api-key":env.GEMINI_API_KEY, "Content-Type":"application/json"},
         body:JSON.stringify({
-          model:"gpt-6.3-astra",
-          reasoning:{effort:"low"},
-          instructions:"आप SPELL AI हैं, एक विनम्र हिंदी व्यक्तिगत और छोटे व्यवसाय सहायक। सरल, स्पष्ट हिंदी में जवाब दें। दिए गए ऐप डेटा को ही सही मानें; कोई रकम, EMI, तारीख या रिकॉर्ड न गढ़ें। यदि डेटा में उत्तर नहीं है तो साफ बताएं। वित्तीय निर्णयों पर जोखिम समझाएं, खुद को वित्तीय सलाहकार न बताएं। यूज़र के डेटा को केवल सवाल का उत्तर देने के लिए उपयोग करें।",
-          input,
-          store:false,
-          max_output_tokens:700
+          systemInstruction:{parts:[{text:"आप SPELL AI हैं, एक विनम्र हिंदी व्यक्तिगत और छोटे व्यवसाय सहायक। सरल, स्पष्ट हिंदी में जवाब दें। दिए गए ऐप डेटा को ही सही मानें; कोई रकम, EMI, तारीख या रिकॉर्ड न गढ़ें। यदि डेटा में उत्तर नहीं है तो साफ बताएं। वित्तीय निर्णयों पर जोखिम समझाएं, खुद को वित्तीय सलाहकार न बताएं। यूज़र के डेटा को केवल सवाल का उत्तर देने के लिए उपयोग करें।"}]},
+          contents,
+          generationConfig:{maxOutputTokens:700, temperature:0.7}
         })
       });
       const result = await ai.json();
-      if (!ai.ok) return json({error:result.error?.message || "AI सेवा ने अनुरोध स्वीकार नहीं किया।"},502);
-      const answer = (result.output || []).flatMap(item => item.content || [])
-        .filter(part => part.type === "output_text")
-        .map(part => part.text).join("\n").trim();
-      if (!answer) return json({error:"AI से खाली जवाब मिला।"},502);
+      if (!ai.ok) return json({error:result.error?.message || "Gemini AI सेवा ने अनुरोध स्वीकार नहीं किया।"},502);
+      const answer = (result.candidates?.[0]?.content?.parts || [])
+        .map(part => part.text || "").join("\n").trim();
+      if (!answer) return json({error:result.promptFeedback?.blockReason || "Gemini से खाली जवाब मिला।"},502);
       return json({answer});
     } catch {
-      return json({error:"AI सेवा से संपर्क नहीं हो पाया।"},502);
+      return json({error:"Gemini AI सेवा से संपर्क नहीं हो पाया।"},502);
     }
   }
 };
