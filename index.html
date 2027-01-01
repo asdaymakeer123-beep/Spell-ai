@@ -100,8 +100,10 @@ footer{border-top:1px solid var(--line);background:#061321!important;padding:18p
 <button class="primary" id="send">भेजें</button>
 <button class="green" id="listen">🎤 बोलें</button>
 </div>
-<div class="status" id="voiceStatus">वॉइस सुविधा ब्राउज़र सपोर्ट पर निर्भर है।</div>
-<label for="spellVoiceSelect">SPELL की हिंदी आवाज़ (आपके डिवाइस में उपलब्ध फ्री आवाज़ें)</label>
+<div class="status" id="voiceStatus">हिंदी या English में बोलने के लिए नीचे भाषा चुनें।</div>
+<label for="speechInputLang">माइक की भाषा / Microphone language</label>
+<select id="speechInputLang" style="width:100%;padding:10px;border-radius:10px;background:#0b2035;color:#e8fbff;border:1px solid #35617b"><option value="hi-IN">हिंदी (Hindi)</option><option value="en-IN">English (India)</option></select>
+<label for="spellVoiceSelect">SPELL की आवाज़ — हिंदी और English (फ्री डिवाइस आवाज़ें)</label>
 <select id="spellVoiceSelect" style="width:100%;padding:10px;border-radius:10px;background:#0b2035;color:#e8fbff;border:1px solid #35617b"><option value="">हिंदी आवाज़ खोजी जा रही है…</option></select>
 <button type="button" id="previewSweetVoice" style="margin-top:8px">🔊 चुनी हुई आवाज़ सुनें</button>
 <div class="status" id="previewVoiceStatus">फ्री डिवाइस आवाज़ें इस्तेमाल होंगी। कोई paid API या क्रेडिट खर्च नहीं होगा।</div>
@@ -434,34 +436,35 @@ $('addReminder').onclick = () => {
 
 function listSpellHindiVoices(){
   if(!('speechSynthesis' in window)) return [];
-  return speechSynthesis.getVoices().filter(v=>/^hi(-|_|$)/i.test(v.lang));
+  return speechSynthesis.getVoices().filter(v=>/^(hi|en)(-|_|$)/i.test(v.lang));
 }
 function getSpellHindiVoice(){
   const voices=listSpellHindiVoices();
   const saved=localStorage.getItem('spell_hindi_voice_name') || '';
   if(saved){const selected=voices.find(v=>v.name===saved);if(selected)return selected;}
-  const preferred=[/microsoft.*swara.*natural/i,/swara/i,/kalpana|priya|lekha|heera|monika|female|woman/i,/google.*hindi|google.*हिंदी/i];
+  const lang=(document.getElementById('speechInputLang')?.value==='en-IN'?'en':'hi');
+  const preferred=lang==='en'?[/natural/i,/zira|aria|jenny|sara|female|woman/i,/google.*english/i]:[/microsoft.*swara.*natural/i,/swara/i,/kalpana|priya|lekha|heera|monika|female|woman/i,/google.*hindi|google.*हिंदी/i];
   for(const pattern of preferred){const match=voices.find(v=>pattern.test(v.name));if(match)return match;}
   return voices.find(v=>v.default)||voices[0]||null;
 }
 function refreshSpellVoiceOptions(){
   const select=$('spellVoiceSelect');if(!select)return;
   const voices=listSpellHindiVoices(),current=getSpellHindiVoice();select.innerHTML='';
-  if(!voices.length){const o=document.createElement('option');o.value='';o.textContent='इस डिवाइस में हिंदी आवाज़ उपलब्ध नहीं है';select.appendChild(o);$('previewVoiceStatus').textContent='हिंदी आवाज़ नहीं मिली। Windows में Hindi speech voice जोड़ें या Microsoft Edge में फिर खोलें।';return;}
+  if(!voices.length){const o=document.createElement('option');o.value='';o.textContent='हिंदी/English आवाज़ उपलब्ध नहीं';select.appendChild(o);$('previewVoiceStatus').textContent='इस डिवाइस में हिंदी या English आवाज़ नहीं मिली। Windows में Speech voices जोड़ें।';return;}
   voices.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')';select.appendChild(o);});
   if(current)select.value=current.name;
-  $('previewVoiceStatus').textContent='फ्री हिंदी आवाज़ चुनी गई: '+(current?current.name:voices[0].name)+'. आवाज़ आपके डिवाइस/ब्राउज़र से आएगी।';
+  $('previewVoiceStatus').textContent='फ्री हिंदी/English आवाज़ चुनी गई: '+(current?current.name:voices[0].name)+'. आवाज़ आपके डिवाइस/ब्राउज़र से आएगी।';
 }
 $('spellVoiceSelect')?.addEventListener('change',()=>{const v=$('spellVoiceSelect').value;localStorage.setItem('spell_hindi_voice_name',v);$('previewVoiceStatus').textContent='चुनी गई आवाज़: '+v;});
 async function speak(t){
   if(!t)return;
   // Free device/browser TTS only. Paid ElevenLabs remains disabled without separate approval.
-  if('speechSynthesis' in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='hi-IN';const v=getSpellHindiVoice();if(v)u.voice=v;u.rate=1.12;u.pitch=1.12;u.volume=1;speechSynthesis.speak(u);}
+  if('speechSynthesis' in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const isEnglish=/[A-Za-z]/.test(t)&&!/[\u0900-\u097F]/.test(t);u.lang=isEnglish?'en-IN':'hi-IN';const v=getSpellHindiVoice();if(v&&((isEnglish&&/^en/i.test(v.lang))||(!isEnglish&&/^hi/i.test(v.lang))))u.voice=v;u.rate=1.12;u.pitch=1.12;u.volume=1;speechSynthesis.speak(u);}
 }
 function previewSweetVoice(){
   const status=$('previewVoiceStatus');if(!('speechSynthesis' in window)){status.textContent='इस ब्राउज़र में आवाज़ प्रीव्यू उपलब्ध नहीं है।';return;}
-  speechSynthesis.cancel();const voice=getSpellHindiVoice();const u=new SpeechSynthesisUtterance('नमस्ते! मैं SPELL हूँ। आपका स्वागत है। बताइए, आज मैं आपकी क्या मदद करूँ?');u.lang='hi-IN';if(voice)u.voice=voice;u.rate=1.12;u.pitch=1.12;u.volume=1;
-  u.onstart=()=>{status.textContent='फ्री हिंदी आवाज़ का प्रीव्यू चल रहा है: '+(voice?voice.name:'डिवाइस की डिफ़ॉल्ट आवाज़');};
+  speechSynthesis.cancel();const isEnglish=document.getElementById('speechInputLang')?.value==='en-IN';const sample=isEnglish?'Hello! I am SPELL. Welcome. How can I help you today?':'नमस्ते! मैं SPELL हूँ। आपका स्वागत है। बताइए, आज मैं आपकी क्या मदद करूँ?';const voice=getSpellHindiVoice();const u=new SpeechSynthesisUtterance(sample);u.lang=isEnglish?'en-IN':'hi-IN';if(voice&&((isEnglish&&/^en/i.test(voice.lang))||(!isEnglish&&/^hi/i.test(voice.lang))))u.voice=voice;u.rate=1.12;u.pitch=1.12;u.volume=1;
+  u.onstart=()=>{status.textContent='फ्री आवाज़ का प्रीव्यू चल रहा है: '+(voice?voice.name:'डिवाइस की डिफ़ॉल्ट आवाज़');};
   u.onend=()=>{status.textContent='प्रीव्यू समाप्त — चुनी गई आवाज़: '+(voice?voice.name:'डिफ़ॉल्ट हिंदी आवाज़');};
   u.onerror=()=>{status.textContent='आवाज़ प्रीव्यू नहीं चल पाया।';};speechSynthesis.speak(u);
 }
@@ -571,9 +574,10 @@ $('prompt').addEventListener('keydown',e=>{if(e.key==='Enter')send();});
 
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(SR){
-  const r=new SR(); r.lang='hi-IN';
+  const r=new SR(); r.lang=$('speechInputLang')?.value||'hi-IN';
+  $('speechInputLang')?.addEventListener('change',()=>{r.lang=$('speechInputLang').value;refreshSpellVoiceOptions();$('voiceStatus').textContent='माइक भाषा सेट: '+(r.lang==='en-IN'?'English (India)':'हिंदी');});
   r.onresult=e=>{$('prompt').value=e.results[0][0].transcript;send();};
-  r.onerror=()=>{$('voiceStatus').textContent='आवाज़ पहचानने में समस्या हुई। माइक्रोफोन अनुमति जाँचें।';};
+  r.onerror=()=>{$('voiceStatus').textContent='आवाज़ पहचानने में समस्या हुई। माइक्रोफोन अनुमति और चुनी हुई भाषा जाँचें।';};
   $('listen').onclick=()=>{try{r.start();$('voiceStatus').textContent='सुन रहा हूँ…';}catch{}};
 }else{
   $('listen').onclick=()=>alert('इस ब्राउज़र में voice recognition उपलब्ध नहीं है।');
