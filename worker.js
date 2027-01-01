@@ -16,6 +16,7 @@ function json(data, status=200) {
 
 let firebaseJwksCache = null;
 let firebaseJwksExpiry = 0;
+const firebaseCryptoKeyCache = new Map();
 
 function decodeBase64Url(value) {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
@@ -59,9 +60,17 @@ async function verifyFirebaseIdToken(token) {
 
     const jwk = firebaseJwksCache.find(key => key.kid === header.kid);
     if (!jwk) return false;
-    const publicKey = await crypto.subtle.importKey(
-      "jwk", jwk, {name:"RSASSA-PKCS1-v1_5", hash:"SHA-256"}, false, ["verify"]
-    );
+    let publicKey = firebaseCryptoKeyCache.get(header.kid);
+    if (!publicKey) {
+      publicKey = await crypto.subtle.importKey(
+        "jwk", jwk, {name:"RSASSA-PKCS1-v1_5", hash:"SHA-256"}, false, ["verify"]
+      );
+      firebaseCryptoKeyCache.set(header.kid, publicKey);
+      if (firebaseCryptoKeyCache.size > 8) {
+        const oldestKid = firebaseCryptoKeyCache.keys().next().value;
+        firebaseCryptoKeyCache.delete(oldestKid);
+      }
+    }
     const data = new TextEncoder().encode(parts[0] + "." + parts[1]);
     const signatureValid = await crypto.subtle.verify(
       "RSASSA-PKCS1-v1_5", publicKey, decodeBase64Url(parts[2]), data
