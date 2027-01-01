@@ -93,7 +93,8 @@ export default {
           openai: Boolean(env.OPENAI_API_KEY),
           gemini: Boolean(env.GEMINI_API_KEY),
           firebase: true,
-          voice: Boolean(env.VOICE_SERVICE_URL && env.VOICE_SERVICE_TOKEN)
+          voice: Boolean(env.VOICE_SERVICE_URL && env.VOICE_SERVICE_TOKEN),
+          elevenlabsVoiceReady: Boolean(env.ELEVENLABS_API_KEY && env.ELEVENLABS_USER_APPROVED === "true")
         }
       }), {status:200, headers:{
         "Content-Type":"application/json; charset=utf-8",
@@ -152,6 +153,11 @@ export default {
       }
     }
     if (route === "/tts") {
+      // Paid-provider safety gate: remain OFF unless the owner explicitly enables it.
+      // Never consume ElevenLabs credits or trigger possible charges by default.
+      if (env.ELEVENLABS_USER_APPROVED !== "true") {
+        return json({error:"ElevenLabs आवाज़ अभी बंद है। इसे चालू करने से पहले आपकी स्पष्ट अनुमति जरूरी है।"},403);
+      }
       if (!env.ELEVENLABS_API_KEY) return json({error:"ELEVENLABS_API_KEY सर्वर secret सेट नहीं है।"},503);
       let ttsBody;
       try { ttsBody = await request.json(); }
