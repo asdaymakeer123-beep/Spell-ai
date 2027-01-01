@@ -101,6 +101,8 @@ footer{border-top:1px solid var(--line);background:#061321!important;padding:18p
 <button class="green" id="listen">🎤 बोलें</button>
 </div>
 <div class="status" id="voiceStatus">वॉइस सुविधा ब्राउज़र सपोर्ट पर निर्भर है।</div>
+<button type="button" id="previewSweetVoice" style="margin-top:8px">🔊 नई प्यारी आवाज़ सुनें</button>
+<div class="status" id="previewVoiceStatus">नई आवाज़ केवल प्रीव्यू होगी; आपकी मौजूदा SPELL आवाज़ नहीं बदलेगी।</div>
 </section>
 
 <section class="card hidden" id="businessCard">
@@ -434,6 +436,26 @@ function speak(t){
     const u=new SpeechSynthesisUtterance(t); u.lang='hi-IN'; speechSynthesis.speak(u);
   }
 }
+
+// Preview only: does not change SPELL's current speaking voice.
+function previewSweetVoice(){
+  const status=$('previewVoiceStatus');
+  if(!('speechSynthesis' in window)){status.textContent='इस ब्राउज़र में आवाज़ प्रीव्यू उपलब्ध नहीं है।';return;}
+  speechSynthesis.cancel();
+  const voices=speechSynthesis.getVoices();
+  const hindi=voices.filter(v=>/^hi(-|_)?in$/i.test(v.lang)||/^hi$/i.test(v.lang));
+  const preferred=hindi.find(v=>/female|woman|swara|kalpana|heera|google.*hindi/i.test(v.name))||hindi[0];
+  const u=new SpeechSynthesisUtterance('नमस्ते! मैं SPELL हूँ। आपका स्वागत है। बताइए, आज मैं आपकी क्या मदद करूँ?');
+  u.lang='hi-IN';
+  if(preferred) u.voice=preferred;
+  u.rate=0.92; u.pitch=1.12; u.volume=1;
+  u.onstart=()=>{status.textContent='नई आवाज़ का प्रीव्यू चल रहा है।';};
+  u.onend=()=>{status.textContent=preferred?'प्रीव्यू समाप्त — आवाज़: '+preferred.name+' ('+preferred.lang+')':'प्रीव्यू समाप्त — ब्राउज़र की हिंदी आवाज़।';};
+  u.onerror=()=>{status.textContent='आवाज़ प्रीव्यू नहीं चल पाया।';};
+  speechSynthesis.speak(u);
+}
+$('previewSweetVoice')?.addEventListener('click',previewSweetVoice);
+
 function fastLocalReply(q){
   const s=q.toLowerCase();
   const todayEntries=data.entries.filter(x=>x.date===today());
