@@ -432,20 +432,31 @@ $('addReminder').onclick = () => {
 
 function getSpellHindiVoice(){
   const voices=speechSynthesis.getVoices();
-  const hindi=voices.filter(v=>/^hi(-|_)?in$/i.test(v.lang)||/^hi$/i.test(v.lang));
-  return hindi.find(v=>/female|woman|swara|kalpana|heera|google.*hindi|microsoft.*(swara|kalpana)|priya|lekha/i.test(v.name))||hindi[0]||null;
+  const hindi=voices.filter(v=>/^hi(-|_|$)/i.test(v.lang));
+  const preferred=[
+    /microsoft.*swara.*natural/i,
+    /swara/i,
+    /kalpana|priya|lekha|heera/i,
+    /female|woman/i,
+    /google.*hindi|google.*हिंदी/i
+  ];
+  for(const pattern of preferred){
+    const match=hindi.find(v=>pattern.test(v.name));
+    if(match) return match;
+  }
+  return hindi.find(v=>v.default)||hindi[0]||null;
 }
 function speak(t){
   if('speechSynthesis' in window){
     speechSynthesis.cancel();
     const u=new SpeechSynthesisUtterance(t); u.lang='hi-IN';
     const voice=getSpellHindiVoice(); if(voice) u.voice=voice;
-    u.rate=1.12; u.pitch=1.32; u.volume=1;
+    u.rate=1.08; u.pitch=1.08; u.volume=1;
     speechSynthesis.speak(u);
   }
 }
 
-// Preview the same faster, sweeter voice used by SPELL.
+// Preview the natural Indian Hindi voice used by SPELL.
 function previewSweetVoice(){
   const status=$('previewVoiceStatus');
   if(!('speechSynthesis' in window)){status.textContent='इस ब्राउज़र में आवाज़ प्रीव्यू उपलब्ध नहीं है।';return;}
@@ -454,9 +465,9 @@ function previewSweetVoice(){
   const u=new SpeechSynthesisUtterance('नमस्ते! मैं SPELL हूँ। आपका स्वागत है। बताइए, आज मैं आपकी क्या मदद करूँ?');
   u.lang='hi-IN';
   if(preferred) u.voice=preferred;
-  u.rate=1.12; u.pitch=1.32; u.volume=1;
-  u.onstart=()=>{status.textContent='तेज़ और मधुर आवाज़ का प्रीव्यू चल रहा है।';};
-  u.onend=()=>{status.textContent=preferred?'प्रीव्यू समाप्त — आवाज़: '+preferred.name+' ('+preferred.lang+')':'प्रीव्यू समाप्त — ब्राउज़र की हिंदी आवाज़।';};
+  u.rate=1.08; u.pitch=1.08; u.volume=1;
+  u.onstart=()=>{status.textContent='नेचुरल भारतीय हिंदी आवाज़ का प्रीव्यू चल रहा है।';};
+  u.onend=()=>{status.textContent=preferred?'प्रीव्यू समाप्त — चुनी गई आवाज़: '+preferred.name+' ('+preferred.lang+')':'प्रीव्यू समाप्त — आपके ब्राउज़र की डिफ़ॉल्ट हिंदी आवाज़।';};
   u.onerror=()=>{status.textContent='आवाज़ प्रीव्यू नहीं चल पाया।';};
   speechSynthesis.speak(u);
 }
