@@ -446,7 +446,31 @@ function getSpellHindiVoice(){
   }
   return hindi.find(v=>v.default)||hindi[0]||null;
 }
-function speak(t){
+async function speak(t){
+  if(!t) return;
+  // Prefer the natural Monika Sogam neural voice through the authenticated SPELL Worker.
+  try {
+    if(auth.currentUser){
+      const token=await auth.currentUser.getIdToken();
+      const response=await fetch('https://spell-ai-chat.asdayma-keer123.workers.dev/tts',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
+        body:JSON.stringify({text:String(t).slice(0,2500)})
+      });
+      if(response.ok){
+        const audioBlob=await response.blob();
+        const audioUrl=URL.createObjectURL(audioBlob);
+        const audio=new Audio(audioUrl);
+        audio.onended=()=>URL.revokeObjectURL(audioUrl);
+        audio.onerror=()=>URL.revokeObjectURL(audioUrl);
+        await audio.play();
+        return;
+      }
+      const issue=await response.json().catch(()=>({}));
+      console.warn('SPELL neural voice unavailable:',issue.error || response.status);
+    }
+  } catch(error) { console.warn('SPELL neural voice fallback:',error); }
+  // Fallback to the device voice if the user is not logged in or neural TTS is unavailable.
   if('speechSynthesis' in window){
     speechSynthesis.cancel();
     const u=new SpeechSynthesisUtterance(t); u.lang='hi-IN';
