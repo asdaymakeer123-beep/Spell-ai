@@ -151,6 +151,34 @@ export default {
         return json({error:"Voice service से संपर्क नहीं हो पाया।"},502);
       }
     }
+    if (route === "/tts") {
+      if (!env.ELEVENLABS_API_KEY) return json({error:"ELEVENLABS_API_KEY सर्वर secret सेट नहीं है।"},503);
+      let ttsBody;
+      try { ttsBody = await request.json(); }
+      catch { return json({error:"आवाज़ अनुरोध पढ़ा नहीं जा सका।"},400); }
+      const speechText = String(ttsBody.text || "").trim().slice(0,2500);
+      if (!speechText) return json({error:"बोलने के लिए टेक्स्ट नहीं मिला।"},400);
+      try {
+        const upstream = await fetch("https://api.elevenlabs.io/v1/text-to-speech/1qEiC6qsybMkmnNdVMbK?output_format=mp3_44100_128", {
+          method:"POST",
+          headers:{"xi-api-key":env.ELEVENLABS_API_KEY,"Content-Type":"application/json","Accept":"audio/mpeg"},
+          body:JSON.stringify({text:speechText,model_id:"eleven_flash_v2_5",voice_settings:{stability:0.55,similarity_boost:0.78,style:0.15,use_speaker_boost:true}})
+        });
+        if (!upstream.ok) {
+          let detail="ElevenLabs आवाज़ सेवा ने अनुरोध स्वीकार नहीं किया।";
+          try { const err=await upstream.json(); detail=err.detail?.message || err.detail || err.message || detail; } catch {}
+          return json({error:String(detail).slice(0,500)},upstream.status===429?429:502);
+        }
+        return new Response(upstream.body,{status:200,headers:{
+          "Content-Type":"audio/mpeg",
+          "Cache-Control":"no-store",
+          "Access-Control-Allow-Origin":ALLOWED_ORIGIN,
+          "Vary":"Origin"
+        }});
+      } catch {
+        return json({error:"ElevenLabs आवाज़ सेवा से संपर्क नहीं हो पाया।"},502);
+      }
+    }
     if (route === "/video/analyze") {
       if (!env.OPENAI_API_KEY) return json({error:"OPENAI_API_KEY सर्वर secret सेट नहीं है।"},503);
       let upload;
